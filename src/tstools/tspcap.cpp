@@ -90,7 +90,7 @@ Options::Options(int argc, char *argv[]) :
          u"The two directions of the TCP session are dumped. "
          u"The first TCP session matching the --source and --destination options is selected.");
 
-    option<cn::microseconds>(u"interval", 'i');
+    option<cn::microseconds>(u"interval", 'i', 0, 1, 1);
     help(u"interval",
          u"Print a summary of exchanged data by intervals of times in micro-seconds.");
 

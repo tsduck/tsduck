@@ -60,29 +60,22 @@ size_t ts::tslatencymonitor::InputExecutor::pluginIndex() const
 
 void ts::tslatencymonitor::InputExecutor::main()
 {
-    debug(u"input thread started");
+    debug(u"input thread %d started", _plugin_index);
 
-    // Main loop. Each iteration is a complete input session.
+    // The plugin was already started in the main thread. Now, loop on incoming packets.
     for (;;) {
-        // Here, we need to start an input session.
-        debug(u"starting input plugin");
-        const bool started = _input->start();
-        debug(u"input plugin started, status: %s", started);
-
-        // Loop on incoming packets.
-        for (;;) {
-            // Input area (first packet index and packet count).
-            size_t count;
-
-            // Receive packets.
-            if ((count = _input->receive(&_buffer[0], &_metadata[0], BUFFERED_PACKETS)) == 0) {
-                // End of input.
-                debug(u"received end of input from plugin");
-                break;
-            }
-
-            // Pass packet to monitor for analyzing
-            _monitor.processPacket(_buffer, _metadata, count, _plugin_index);
+        const size_t count = _input->receive(&_buffer[0], &_metadata[0], BUFFERED_PACKETS);
+        if (count == 0) {
+            debug(u"received end of input from plugin");
+            break;
         }
+
+        // Pass packet to monitor for analyzing
+        _monitor.processPacket(_buffer, _metadata, count, _plugin_index);
     }
+
+    // Stop plugin.
+    _input->stop();
+
+    debug(u"input thread %d terminated", _plugin_index);
 }

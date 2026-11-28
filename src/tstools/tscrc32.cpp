@@ -97,12 +97,17 @@ namespace {
 
         // Read file, compute CRC.
         std::vector<char> buffer(1024 * 1024);
-        while (!in->eof()) {
+        while (!in->bad() && !in->eof()) {
             in->read(&buffer[0], buffer.size());
             size_t insize = size_t(in->gcount());
             crc.add(buffer.data(), insize);
         }
-        std::cout << ts::UString::Format(u"%s%08X", prefix, crc.value()) << std::endl;
+        if (in->bad()) {
+            opt.error(u"error reading file %s", filename);
+        }
+        else {
+            std::cout << ts::UString::Format(u"%s%08X", prefix, crc.value()) << std::endl;
+        }
     }
 }
 

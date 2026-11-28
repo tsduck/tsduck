@@ -146,8 +146,8 @@ public:
     uint64_t outputFilePackets() const {return _out_pkt_size == 0 ? 0 : _out_size / _out_pkt_size;}
 
     // Get/set status
-    Status status() const {return _status;}
-    void setStatus(Status status) {_status = status;}
+    Status status() const { return _status; }
+    void setStatus(Status status) { _status = status; }
 
     // Read input data, return read size (zero on end of file or error)
     size_t readData(uint8_t* buf, size_t size);
@@ -187,15 +187,22 @@ size_t Resynchronizer::readData(uint8_t* buf, size_t size)
     std::streamsize got = 0;
     std::streamsize remain = std::streamsize(size);
     while (remain > 0) {
-        if (std::cin.read(reinterpret_cast<char*>(buf + got), remain)) {
-            const std::streamsize count = std::cin.gcount();
+        std::cin.read(reinterpret_cast<char*>(buf + got), remain);
+        const std::streamsize count = std::cin.gcount();
+        if (count > 0) {
             got += count;
             remain -= count;
         }
+        else if (got > 0) {
+            // We got something, not yet an error.
+            break;
+        }
+        else if (std::cin.eof()) {
+            _status = RS_EOF;
+            break;
+        }
         else {
-            if (got == 0) {
-                _status = RS_EOF;
-            }
+            _status = RS_ERROR;
             break;
         }
     }

@@ -52,13 +52,16 @@ ts::LatencyMonitor::LatencyMonitor(const LatencyMonitorArgs& args, Report& repor
 bool ts::LatencyMonitor::start()
 {
     // Get all input plugin options.
-    for (size_t i = 0; i < _inputs.size(); ++i) {
-        if (!_inputs[i].input_executor -> plugin()->getOptions()) {
-            return false;
-        }
+    bool success = true;
+    for (auto& in : _inputs) {
+        success = in.input_executor->plugin()->getOptions() && success;
+    }
+    if (!success) {
+        // At least one input plugin has invalid options.
+        return false;
     }
 
-    // Create the output file if there is one
+    // Create the output file if there is one.
     if (_args.output_name.empty()) {
         _output_file = &std::cerr;
     }
@@ -70,22 +73,37 @@ bool ts::LatencyMonitor::start()
         }
     }
 
-    // Output header
+    // Start all input plugins, but don't start any thread for now.
+    for (auto& in : _inputs) {
+        in.started = in.input_executor->plugin()->start();
+        success = in.started && success;
+    }
+    if (!success) {
+        // At least one plugin failed to start. Close all plugins which were successfully started.
+        for (auto& in : _inputs) {
+            if (in.started) {
+                in.input_executor->plugin()->stop();
+                in.started = false;
+            }
+        }
+        return false;
+    }
+
+    // Output the header.
     csvHeader();
 
-    // Start all input threads
-    for (size_t i = 0; i < _inputs.size(); ++i) {
+    // Start all input threads.
+    for (auto& in : _inputs) {
         // Here, start() means start the thread, and start input plugin.
-        bool success = _inputs[i].input_executor->start();
-        if (!success) {
+        if (!in.input_executor->start()) {
             return false;
         }
     }
 
-    for (size_t i = 0; i < _inputs.size(); ++i) {
-        _inputs[i].input_executor->waitForTermination();
+    // Wait for all input threads to terminate.
+    for (auto& in : _inputs) {
+        in.input_executor->waitForTermination();
     }
-
     return true;
 }
 
@@ -97,7 +115,7 @@ bool ts::LatencyMonitor::start()
 void ts::LatencyMonitor::processPacket(const TSPacketVector& pkt, const TSPacketMetadataVector& metadata, size_t count, size_t pluginIndex)
 {
     std::lock_guard<std::recursive_mutex> lock(_tsp_core->globalMutex());
-    TimingDataList& timing_data_list(_inputs[pluginIndex].timing_data_list);
+    auto& timing_data_list(_inputs[pluginIndex].timing_data_list);
 
     for (size_t i = 0; i < count; i++) {
         uint64_t pcr = pkt[i].getPCR();
@@ -147,8 +165,8 @@ void ts::LatencyMonitor::calculatePCRDelta(InputDataVector& inputs)
         return;
     }
 
-    TimingDataList& timing_data_list1 = inputs[0].timing_data_list;
-    TimingDataList& timing_data_list2 = inputs[1].timing_data_list;
+    auto& timing_data_list1 = inputs[0].timing_data_list;
+    auto& timing_data_list2 = inputs[1].timing_data_list;
 
     TimingData timing_data1 = timing_data_list1.front();
     TimingData timing_data2 = timing_data_list2.front();

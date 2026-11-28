@@ -85,15 +85,15 @@ TSDUCKPY bool tspyStartTSProcessor(void* tsp, const tspyTSProcessorArgs* pyargs)
     // Build TSProcessor arguments.
     ts::TSProcessorArgs args;
     args.ignore_jt = bool(pyargs->ignore_joint_termination);
-    args.ts_buffer_size = pyargs->buffer_size == 0 ? ts::TSProcessorArgs::DEFAULT_BUFFER_SIZE : size_t(pyargs->buffer_size);
-    args.max_flush_pkt = size_t(pyargs->max_flushed_packets);
-    args.max_input_pkt = size_t(pyargs->max_input_packets);
-    args.max_output_pkt = pyargs->max_output_packets == 0 ? ts::NPOS : size_t(pyargs->max_output_packets);
-    args.init_input_pkt = size_t(pyargs->initial_input_packets);
-    args.instuff_nullpkt = size_t(pyargs->add_input_stuffing_0);
-    args.instuff_inpkt = size_t(pyargs->add_input_stuffing_1);
-    args.instuff_start = size_t(pyargs->add_start_stuffing);
-    args.instuff_stop = size_t(pyargs->add_stop_stuffing);
+    args.ts_buffer_size = pyargs->buffer_size <= 0 ? ts::TSProcessorArgs::DEFAULT_BUFFER_SIZE : size_t(pyargs->buffer_size);
+    args.max_flush_pkt = size_t(std::max<long>(0, pyargs->max_flushed_packets));
+    args.max_input_pkt = size_t(std::max<long>(0, pyargs->max_input_packets));
+    args.max_output_pkt = pyargs->max_output_packets <= 0 ? ts::NPOS : size_t(pyargs->max_output_packets);
+    args.init_input_pkt = size_t(std::max<long>(0, pyargs->initial_input_packets));
+    args.instuff_nullpkt = size_t(std::max<long>(0, pyargs->add_input_stuffing_0));
+    args.instuff_inpkt = size_t(std::max<long>(0, pyargs->add_input_stuffing_1));
+    args.instuff_start = size_t(std::max<long>(0, pyargs->add_start_stuffing));
+    args.instuff_stop = size_t(std::max<long>(0, pyargs->add_stop_stuffing));
     args.fixed_bitrate = ts::BitRate(pyargs->bitrate);
     args.bitrate_adj = cn::milliseconds(cn::milliseconds::rep(pyargs->bitrate_adjust_interval));
     args.receive_timeout = cn::milliseconds(cn::milliseconds::rep(pyargs->receive_timeout));

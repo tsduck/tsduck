@@ -14,6 +14,7 @@
 #include "tsDuckContext.h"
 #include "tsTSFuzzing.h"
 #include "tsTSFile.h"
+#include "tsFileUtils.h"
 TS_MAIN(MainCode);
 
 
@@ -85,18 +86,23 @@ int MainCode(int argc, char *argv[])
     for (const auto& infile_name : opt.in_files) {
         opt.verbose(u"Fuzzing %s", infile_name);
 
-        // Open input file.
-        ts::TSFile infile(&opt);
-        if (!infile.openRead(infile_name, 0)) {
-            success = false;
-            continue;
-        }
-
         // Output file name.
         fs::path outfile_name(opt.out_file);
         if (opt.out_dir) {
             // Output name is a directory.
             outfile_name /= infile_name.filename();
+        }
+        if (ts::SameFile(infile_name, outfile_name)) {
+            opt.error(u"%s: input and output files are identical", infile_name);
+            success = false;
+            continue;
+        }
+
+        // Open input file.
+        ts::TSFile infile(&opt);
+        if (!infile.openRead(infile_name, 0)) {
+            success = false;
+            continue;
         }
 
         // Create output file.

@@ -140,6 +140,18 @@ namespace ts {
     TSCOREDLL UString CleanupFilePath(const UString& path);
 
     //!
+    //! Check if two paths designate the same file.
+    //! The paths may be different but point to the same file though symbolic or hard links.
+    //! By convention, an empty string or "-" means "standard input or output". If any of
+    //! the paths is "standard input or output", the files are considered distinct.
+    //! @param [in] path1 First file path.
+    //! @param [in] path2 Second file path.
+    //! @return True if the two paths designate the same existing file and are not "standard input or
+    //! output". Return false otherwise, including when a path is invalid or the file doesn't exist.
+    //!
+    TSCOREDLL bool SameFile(const UString& path1, const UString& path2);
+
+    //!
     //! Return the directory name of a file path ("dir/foo.bar" => "dir").
     //! @ingroup files
     //! @param [in] path A file path.

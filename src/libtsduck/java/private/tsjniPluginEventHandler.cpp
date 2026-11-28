@@ -96,7 +96,7 @@ void ts::jni::PluginEventHandler::handlePluginEvent(const PluginEventContext& co
         // Call the Java event handler.
         jboolean success = true;
         if (pec != nullptr && jdata != nullptr) {
-            success = env->CallBooleanMethod(_obj_ref, _obj_method, pec, jdata);
+            success = env->CallBooleanMethod(_obj_ref, _obj_method, pec, jdata) && !env->ExceptionCheck();
         }
 
         // If the event data are modifiable, check if the Java handler set some output data.

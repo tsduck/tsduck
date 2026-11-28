@@ -66,7 +66,7 @@ ts::TSCompareOptions::TSCompareOptions(int argc, char *argv[]) :
     option(u"", 0, FILENAME, 2, 2);
     help(u"", u"MPEG capture files to be compared.");
 
-    option(u"buffered-packets", 0, UNSIGNED);
+    option(u"buffered-packets", 0, POSITIVE);
     help(u"buffered-packets", u"count",
          u"Specifies the files input buffer size in TS packets. "
          u"This is used with --search-reorder to look for reordered packets. "

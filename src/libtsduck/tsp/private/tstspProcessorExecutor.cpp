@@ -270,12 +270,12 @@ void ts::tsp::ProcessorExecutor::processPacketWindows(size_t window_size)
         // Wait for a part of the buffer which is large enough for the packet window.
         // - Use enough packets: Initially, we request the window size. But maybe not
         //   all packets can be used in the returned area. Maybe there are dropped packets
-        //   or excluded packets when --only-label is used. Compute haw many packets are
+        //   or excluded packets when --only-label is used. Compute how many packets are
         //   missing and restart the request with that many more packets. But again, some
         //   of the the additional packets may be excluded. So, restart again and again
         //   until we get 'window_size' usable packets.
         // - Don't use too many packets: We limit the number of buffer packets per window
-        //   to _options.max_flush_pkt (option --max-flushed-packets). Unless of course
+        //   to _tsp_options.max_flush_pkt (option --max-flushed-packets). Unless of course
         //   we need more to get 'window_size' usable packets.
 
         TSPacketWindow win;
@@ -315,6 +315,8 @@ void ts::tsp::ProcessorExecutor::processPacketWindows(size_t window_size)
                 // Drop all packets which are owned by this plugin.
                 addNonPluginPackets(allocated_packets);
                 passPackets(allocated_packets, output_bitrate, br_confidence, input_end, aborted);
+                win.clear();
+                allocated_packets = 0;
                 // Continue building a packet window (the plugin maybe resumed in the meantime).
                 continue;
             }
@@ -341,7 +343,7 @@ void ts::tsp::ProcessorExecutor::processPacketWindows(size_t window_size)
                     // When we call passPackets() later, we pass only this part.
                     // The remaining part (unused for now) will be returned again by waitWork().
                     allocated_packets = pkt_offset + 1;
-                    // If waitWork() returned ed of input, mute it now since there are more packets to process.
+                    // If waitWork() returned end of input, mute it now since there are more packets to process.
                     input_end = false;
                 }
             }

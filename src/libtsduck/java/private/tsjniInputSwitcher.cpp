@@ -133,7 +133,7 @@ TSDUCKJNI jboolean JNICALL Java_io_tsduck_InputSwitcher_start(JNIEnv* env, jobje
     args.delayed_switch = ts::jni::GetBoolField(env, obj, "delayedSwitch");
     args.remote_control.reuse_port = ts::jni::GetBoolField(env, obj, "reusePort");
     args.first_input = size_t(std::max<jint>(0, ts::jni::GetIntField(env, obj, "firstInput")));
-    const jint primaryInput = ts::jni::GetIntField(env, obj, "firstInput");
+    const jint primaryInput = ts::jni::GetIntField(env, obj, "primaryInput");
     args.primary_input = primaryInput < 0 ? ts::NPOS : size_t(primaryInput);
     args.cycle_count = size_t(std::max<jint>(0, ts::jni::GetIntField(env, obj, "cycleCount")));
     args.buffered_packets = size_t(std::max<jint>(0, ts::jni::GetIntField(env, obj, "bufferedPackets")));

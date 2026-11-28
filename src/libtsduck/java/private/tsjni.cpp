@@ -194,10 +194,21 @@ bool ts::jni::GetPluginOptions(JNIEnv* env, jobjectArray strings, ts::PluginOpti
     }
     const jsize count = env->GetArrayLength(strings);
     if (count > 0) {
-        plugin.name = ts::jni::ToUString(env, jstring(env->GetObjectArrayElement(strings, 0)));
+        // First element in array is plugin name.
+        const jstring pname = jstring(env->GetObjectArrayElement(strings, 0));
+        if (pname != nullptr) {
+            plugin.name = ts::jni::ToUString(env, pname);
+            env->DeleteLocalRef(pname);
+        }
+
+        // Subsequent elements are plugin options.
         plugin.args.resize(size_t(count - 1));
         for (jsize i = 1; i < count; ++i) {
-            plugin.args[i-1] = ts::jni::ToUString(env, jstring(env->GetObjectArrayElement(strings, i)));
+            const jstring s = jstring(env->GetObjectArrayElement(strings, i));
+            if (s != nullptr) {
+                plugin.args[i-1] = ts::jni::ToUString(env, s);
+                env->DeleteLocalRef(s);
+            }
         }
     }
     return !plugin.name.empty();
@@ -209,9 +220,14 @@ bool ts::jni::GetPluginOptionsVector(JNIEnv* env, jobjectArray strings, PluginOp
     plugins.resize(size_t(count));
     bool ok = true;
     for (jsize i = 0; ok && i < count; ++i) {
-        ok = GetPluginOptions(env, jobjectArray(env->GetObjectArrayElement(strings, i)), plugins[i]);
+        const jobjectArray pl = jobjectArray(env->GetObjectArrayElement(strings, i));
+        ok = pl != nullptr;
+        if (ok) {
+            ok = GetPluginOptions(env, pl, plugins[i]);
+            env->DeleteLocalRef(pl);
+        }
     }
-    return true;
+    return ok;
 }
 
 

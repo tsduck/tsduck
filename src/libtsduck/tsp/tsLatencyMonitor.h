@@ -66,15 +66,16 @@ namespace ts {
     private:
         struct TimingData
         {
-            uint64_t pcr;
-            PCR      timestamp;
+            uint64_t pcr = 0;
+            PCR      timestamp {};
         };
         using TimingDataList = std::list<TimingData>;
 
         struct InputData
         {
-            std::shared_ptr<tslatencymonitor::InputExecutor> input_executor;
-            TimingDataList timing_data_list;
+            std::shared_ptr<tslatencymonitor::InputExecutor> input_executor {};
+            TimingDataList                                   timing_data_list {};
+            bool                                             started = false;
         };
         using InputDataVector = std::vector<InputData>;
 

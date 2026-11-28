@@ -176,6 +176,16 @@ ts::UString ts::SafeRelativeFilePath(const UString& path, UChar separator)
 
 
 //----------------------------------------------------------------------------
+// Check if two paths designate the same file.
+//----------------------------------------------------------------------------
+
+bool ts::SameFile(const UString& path1, const UString& path2)
+{
+    return !path1.empty() && !path2.empty() && path1 != u"-" && path2 != u"-" && fs::equivalent(path1, path2, &ErrCodeReport());
+}
+
+
+//----------------------------------------------------------------------------
 // Build the absolute form af a file path.
 //----------------------------------------------------------------------------
 

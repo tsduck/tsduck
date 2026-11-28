@@ -44,9 +44,9 @@ namespace ts {
             ~InputExecutor() override;
 
             // Implementation of TSP.
-            size_t pluginCount() const override;
-            void signalPluginEvent(uint32_t event_code, Object* plugin_data = nullptr) const override;
-            size_t pluginIndex() const override;
+            virtual size_t pluginCount() const override;
+            virtual void signalPluginEvent(uint32_t event_code, Object* plugin_data = nullptr) const override;
+            virtual size_t pluginIndex() const override;
 
             //!
             //! Terminate the input executor thread.

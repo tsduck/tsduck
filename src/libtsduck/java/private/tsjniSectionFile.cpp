@@ -112,7 +112,7 @@ TSDUCKJNI void Java_io_tsduck_SectionFile_setCRCValidation(JNIEnv* env, jobject 
 TSDUCKJNI jboolean JNICALL Java_io_tsduck_SectionFile_fromBinary(JNIEnv* env, jobject obj, jbyteArray jdata)
 {
     ts::SectionFile* sf = ts::jni::GetPointerField<ts::SectionFile>(env, obj, "nativeObject");
-    if (sf == nullptr) {
+    if (sf == nullptr || jdata == nullptr) {
         return false;
     }
     else {
@@ -135,9 +135,11 @@ TSDUCKJNI jbyteArray JNICALL Java_io_tsduck_SectionFile_toBinary(JNIEnv* env, jo
     else {
         const size_t size = sf->binarySize();
         const jbyteArray result = env->NewByteArray(jsize(size));
-        void* data = env->GetPrimitiveArrayCritical(result, nullptr);
-        sf->saveBuffer(data, size);
-        env->ReleasePrimitiveArrayCritical(result, data, 0);
+        if (result != nullptr) {
+            void* data = env->GetPrimitiveArrayCritical(result, nullptr);
+            sf->saveBuffer(data, size);
+            env->ReleasePrimitiveArrayCritical(result, data, 0);
+        }
         return result;
     }
 }

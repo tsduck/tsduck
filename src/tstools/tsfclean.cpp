@@ -21,6 +21,7 @@
 #include "tsPMT.h"
 #include "tsSDT.h"
 #include "tsTS.h"
+#include "tsFileUtils.h"
 #include "tsErrCodeReport.h"
 TS_MAIN(MainCode);
 
@@ -178,6 +179,11 @@ ts::FileCleaner::FileCleaner(FileCleanOptions& opt, const fs::path& infile_name)
     if (_opt.out_dir) {
         // Output name is a directory.
         outfile_name /= infile_name.filename();
+    }
+    if (SameFile(infile_name, outfile_name)) {
+        _opt.error(u"%s: input and output files are identical", infile_name);
+        errorCleanup();
+        return;
     }
     _opt.verbose(u"cleaning %s -> %s", infile_name, outfile_name);
 
