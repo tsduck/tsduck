@@ -318,7 +318,8 @@ bool ts::TunerDevice::open(const UString& device_name, bool info_only)
     // Get characteristics of the frontend
     if (::ioctl(_frontend_fd, ioctl_request_t(FE_GET_INFO), &_fe_info) < 0) {
         _duck.report().error(u"error getting info on %s: %s", _frontend_name, SysErrorCodeMessage());
-        return close() || false;
+        close();
+        return false;
     }
     _fe_info.name[sizeof(_fe_info.name) - 1] = 0;
     _device_info = UString::FromUTF8(_fe_info.name);
@@ -570,7 +571,7 @@ bool ts::TunerDevice::getSignalState(SignalState& state)
 
     // Filter previous abort.
     if (_aborted) {
-        return -1;
+        return false;
     }
 
     // Get signal lock.
@@ -610,7 +611,7 @@ bool ts::TunerDevice::getSignalState(SignalState& state)
         if (errno != DVB_ENOTSUPP) {
             _duck.report().error(u"error reading signal strength on %s: %s", _frontend_name, SysErrorCodeMessage());
         }
-        return -1;
+        return false;
     }
 
     // Assume that the returned value is a uniform range.
@@ -1232,8 +1233,8 @@ bool ts::TunerDevice::configUnicableSwitch(const ModulationArgs& params)
                 uint8_t((params.satellite_number.value_or(0) & 1) << 4) |
                 (is_horizontal ? 0x08 : 0) |
                 (is_high_band ? 0x04 : 0) |
-                (tuning_word & 0x0300 >> 8);
-            cmd.msg[4] = tuning_word & 0xff;
+                ((tuning_word >> 8) & 0x03);
+            cmd.msg[4] = tuning_word & 0xFF;
             break;
         }
         case 2: {
@@ -1761,6 +1762,7 @@ size_t ts::TunerDevice::receive(TSPacket* buffer, size_t max_packets, const Abor
         else if (insize == 0) {
             // End of file. Truncate potential partial packet at eof.
             got_size -= got_size % PKT_SIZE;
+            break;
         }
         else if (errno == EINTR) {
             // Input was interrupted by a signal.

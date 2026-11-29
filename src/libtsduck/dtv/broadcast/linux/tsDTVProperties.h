@@ -62,7 +62,9 @@ namespace ts {
         //! Add a new property.
         //! @param [in] cmd Command code.
         //! @param [in] data Optional command data.
-        //! @return The index in property buffer.
+        //! @return The index in property buffer, or NPOS if the buffer is full.
+        //! Note that no modulation requires more parameters than allowed in the
+        //! buffer. So, no error is expected.
         //!
         size_t add(uint32_t cmd, uint32_t data = -1);
 
@@ -82,7 +84,9 @@ namespace ts {
         //!
         //! Add a new property to get statistics.
         //! @param [in] cmd Command code.
-        //! @return The index in property buffer.
+        //! @return The index in property buffer, or NPOS if the buffer is full.
+        //! Note that no modulation requires more parameters than allowed in the
+        //! buffer. So, no error is expected.
         //!
         size_t addStat(uint32_t cmd);
 
