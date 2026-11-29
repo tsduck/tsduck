@@ -663,8 +663,8 @@ namespace ts {
 
     //!
     //! Convert a PLS code from GOLD to ROOT mode.
-    //! @param [in] mode GOLD PLS mode value.
-    //! @return Corresponding ROOT PLS mode value.
+    //! @param [in] mode GOLD PLS mode value. Must not be greater than 0x03FFFF.
+    //! @return Corresponding ROOT PLS mode value, or 0xFFFFFFFF in case of invalid @a mode.
     //! @see ETSI EN 302 307-1, section 5.5.4.
     //!
     TSDUCKDLL uint32_t PLSCodeGoldToRoot(uint32_t mode);

@@ -26,7 +26,7 @@
 
 
 //----------------------------------------------------------------------------
-//  Command line options
+// Command line options
 //----------------------------------------------------------------------------
 
 class Options: public ts::Args
@@ -93,6 +93,10 @@ Options::Options(int argc, char *argv[]) :
     final_separator = present(u"final-separator");
     dry_run = present(u"dry-run");
 
+    if (dry_run) {
+        raiseMaxSeverity(ts::Severity::Verbose);
+    }
+
     if (present(u"append")) {
         command = APPEND;
     }
@@ -116,8 +120,8 @@ namespace {
     ts::UString CleanupDirectory(const ts::UString& path)
     {
         ts::UString directory(ts::VernacularFilePath(path));
-        while (!directory.empty() && directory[directory.size() - 1] == fs::path::preferred_separator) {
-            directory.resize(directory.size() - 1);
+        while (!directory.empty() && directory.back() == fs::path::preferred_separator) {
+            directory.pop_back();
         }
         return directory;
     }
@@ -157,24 +161,31 @@ int main(int argc, char* argv[])
         return EXIT_SUCCESS;
     }
 
+    // Cleanup the directory to search/add/update.
+    opt.directory = CleanupDirectory(opt.directory);
+
     // Get the Path value.
     ts::UString path(ts::Registry::GetValue(ts::Registry::SystemEnvironmentKey, opt.environment, opt));
     if (path.empty() && opt.environment.similar(u"Path")) {
         opt.fatal(u"cannot get path from registry: %s\\%s", ts::Registry::SystemEnvironmentKey, opt.environment);
     }
-    if (opt.dry_run) {
-        opt.info(u"Previous %s value: %s", opt.environment, path);
-    }
+    opt.verbose(u"Previous %s value: %s", opt.environment, path);
 
-    // Split the Path into a list of clean directories.
+    // Split the Path into a list of directories.
     ts::UStringList dirs;
     path.split(dirs, ts::SEARCH_PATH_SEPARATOR, true, true);
-    for (auto& it : dirs) {
-        it = CleanupDirectory(it);
-    }
 
-    // Remove the specified directory from the Path, if already present.
-    dirs.remove(opt.directory);
+    for (auto it = dirs.begin(); it != dirs.end();) {
+        // Cleanup the directory from the path, to get a fair comparison with opt.directory.
+        *it = CleanupDirectory(*it);
+        // Remove that element of path if same as opt.directory.
+        if (it->superCompare(opt.directory, ts::SCOMP_CASE_INSENSITIVE) == 0) {
+            it = dirs.erase(it);
+        }
+        else {
+            ++it;
+        }
+    }
 
     // Add directory if required.
     switch (opt.command) {
@@ -199,10 +210,10 @@ int main(int argc, char* argv[])
     if (opt.final_separator) {
         path.append(ts::SEARCH_PATH_SEPARATOR);
     }
-    if (opt.dry_run) {
-        opt.info(u"New %s value: %s", opt.environment, path);
-    }
-    else {
+    opt.verbose(u"New %s value: %s", opt.environment, path);
+
+    // Actual update of the path in the registry.
+    if (!opt.dry_run) {
         // Update the Path in the registry.
         // Always set type as REG_EXPAND_SZ, in case there is a variable reference in the add path.
         if (!ts::Registry::SetValue(ts::Registry::SystemEnvironmentKey, opt.environment, path, true, opt)) {

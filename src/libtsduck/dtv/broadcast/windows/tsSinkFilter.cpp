@@ -180,6 +180,7 @@ STDMETHODIMP ts::SinkFilter::FindPin(::LPCWSTR Id, ::IPin** ppPin)
     else {
         // ignore Id, always return the single pin
         *ppPin = _pin;
+        _pin->AddRef();
         return S_OK;
     }
 }
@@ -509,8 +510,8 @@ STDMETHODIMP ts::SinkPin::ReceiveConnection(::IPin* pConnector, const ::AM_MEDIA
         MemCopy(&_filter->_stride, pmt->pbFormat, sizeof(_filter->_stride));
         _report.debug(u"new connection transport stride: offset = %d, packet length = %d, stride = %d",
                       _filter->_stride.dwOffset,
-                      _filter->_stride.dwPacketLength = PKT_SIZE,
-                      _filter->_stride.dwStride = PKT_SIZE);
+                      _filter->_stride.dwPacketLength,
+                      _filter->_stride.dwStride);
         // Check consistency
         if (_filter->_stride.dwPacketLength != PKT_SIZE ||
             _filter->_stride.dwOffset + _filter->_stride.dwPacketLength > _filter->_stride.dwStride) {

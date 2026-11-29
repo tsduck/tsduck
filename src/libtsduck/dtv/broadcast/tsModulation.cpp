@@ -360,13 +360,18 @@ uint32_t ts::GuardIntervalDivider(GuardInterval guard)
 
 uint32_t ts::PLSCodeGoldToRoot(uint32_t gold)
 {
-    uint32_t x = 1;
-    uint32_t g = 0;
-    while (g < gold) {
-        x = (((x ^ (x >> 7)) & 1) << 17) | (x >> 1);
-        g++;
+    if (gold > 0x03FFFF) {
+        return 0xFFFFFFFF;
     }
-    return x;
+    else {
+        uint32_t x = 1;
+        uint32_t g = 0;
+        while (g < gold) {
+            x = (((x ^ (x >> 7)) & 1) << 17) | (x >> 1);
+            g++;
+        }
+        return x;
+    }
 }
 
 uint32_t ts::PLSCodeRootToGold(uint32_t root)

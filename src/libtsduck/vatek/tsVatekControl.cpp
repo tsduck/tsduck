@@ -104,7 +104,8 @@ int ts::VatekControl::execute()
         TS_POP_WARNING()
     }
 
-    //vatek_device_list_free(hdevices);
+    // Shall we uncomment this?
+    // vatek_device_list_free(hdevices);
     return EXIT_SUCCESS;
 
 #endif // TS_NO_VATEK

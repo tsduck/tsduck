@@ -535,8 +535,8 @@ bool ts::ChannelFile::fromXML(ModulationArgs& mod, const xml::Element* elem, Tun
                elem->getOptionalEnumAttribute(mod.polarity, PolarizationEnum(), u"polarity") &&
                (mod.delivery_system == DS_DVB_S || elem->getOptionalEnumAttribute(mod.pilots, PilotEnum(), u"pilots")) &&
                (mod.delivery_system == DS_DVB_S || elem->getOptionalEnumAttribute(mod.roll_off, RollOffEnum(), u"rolloff")) &&
-               (mod.delivery_system == DS_DVB_S || elem->getOptionalIntAttribute<uint32_t>(mod.isi, u"isi")) &&
-               (mod.delivery_system == DS_DVB_S || elem->getOptionalIntAttribute<uint32_t>(mod.pls_code, u"PLS_code")) &&
+               (mod.delivery_system == DS_DVB_S || elem->getOptionalIntAttribute(mod.isi, u"isi", 0, 0xFF)) &&
+               (mod.delivery_system == DS_DVB_S || elem->getOptionalIntAttribute(mod.pls_code, u"PLS_code", 0, 0x03'FFFF)) &&
                (mod.delivery_system == DS_DVB_S || elem->getOptionalEnumAttribute(mod.pls_mode, PLSModeEnum(), u"PLS_mode"));
     }
     else if (elem->nameMatch(u"dvbt")) {

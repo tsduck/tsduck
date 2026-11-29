@@ -1105,7 +1105,7 @@ void ts::DektecOutputPlugin::displaySymbolRate(const BitRate& ts_bitrate, int dt
             status = Dtapi::DtapiModPars2SymRate(symrate, dt_modulation, param0, param1, param2, int(ts_bitrate.toInt()));
         }
         if (status != DTAPI_OK) {
-            verbose(u"error computing symbol rate: ", DektecStrError(status));
+            verbose(u"error computing symbol rate: %s", DektecStrError(status));
         }
         else {
             verbose(u"output symbol rate: %'d symbols/second", symrate);
@@ -1693,7 +1693,7 @@ bool ts::DektecOutputPlugin::send(const TSPacket* buffer, const TSPacketMetadata
             }
         }
 
-        // Limit the transfer size by the maximum I/O size on the device
+        // Limit the transfer size by the maximum I/O size on the device.
         int cursize = round_down(std::min(remain, max_io_size), int(PKT_SIZE));
 
         while (!_guts->starting) {
@@ -1787,7 +1787,7 @@ bool ts::DektecOutputPlugin::send(const TSPacket* buffer, const TSPacketMetadata
                 }
             }
 
-            if ((fifo_load + cursize) > _guts->fifo_size) {
+            if (fifo_load + cursize > _guts->fifo_size) {
                 // Wait for the FIFO to be partially cleared to make room for
                 // new packets.  Sleep for a short amount of time to minimize the chance
                 // that packets are written slightly later than they ought to be written

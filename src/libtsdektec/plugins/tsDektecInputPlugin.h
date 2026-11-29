@@ -50,5 +50,8 @@ namespace ts {
 
         // Configure the LNB. Return true on success.
         bool configureLNB();
+
+        // Clear an IP address in a Dtapi::DtIpPars2 if this is a unicast address.
+        void clearIfUnicast(unsigned char* ip, size_t ip_size, bool ipv6);
     };
 }

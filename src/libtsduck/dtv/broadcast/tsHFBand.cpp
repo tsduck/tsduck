@@ -275,16 +275,17 @@ bool ts::HFBand::inBand(uint64_t frequency, bool strict) const
 {
     // Loop on all ranges of channels.
     for (const auto& it : _channels) {
-        // If the frequency is in this range.
+        // If the frequency is in this range of channels.
         if (frequency >= it.lowestFrequency(strict) && frequency <= it.highestFrequency(strict)) {
-            if (strict) {
+            if (strict && it.channel_width > 0) {
                 // Check all channels individually.
                 uint64_t freq = it.base_frequency;
-                for (int32_t off = it.first_offset; off <= it.last_offset; ++off) {
-                    if (frequency >= freq + int64_t(it.first_offset) * int64_t(it.offset_width) &&
-                        frequency <= freq + int64_t(it.last_offset) * int64_t(it.offset_width))
-                    {
-                        return true;
+                for (uint32_t chan = it.first_channel; chan <= it.last_channel; ++chan) {
+                    for (int32_t off = it.first_offset; off <= it.last_offset; ++off) {
+                        if (frequency >= freq + int64_t(it.first_offset) * int64_t(it.offset_width) &&
+                            frequency <= freq + int64_t(it.last_offset) * int64_t(it.offset_width)) {
+                            return true;
+                        }
                     }
                     freq += it.channel_width;
                 }
@@ -313,8 +314,8 @@ int32_t ts::HFBand::offsetCount(uint64_t frequency) const
 {
     for (const auto& it : _channels) {
         if (it.offset_width > 0 && frequency >= it.lowestFrequency(true) && frequency <= it.highestFrequency(true)) {
-            const int32_t off = int32_t(int64_t(frequency) - int64_t(it.frequency(it.channelNumber(frequency), 0)));
-            const int32_t count = (std::abs(off) + int32_t(it.offset_width / 2)) / int32_t(it.offset_width);
+            const int64_t off = int64_t(frequency) - int64_t(it.frequency(it.channelNumber(frequency), 0));
+            const int32_t count = int32_t((std::abs(off) + it.offset_width / 2) / it.offset_width);
             return off < 0 ? -count : count;
         }
     }

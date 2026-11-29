@@ -35,7 +35,7 @@ ts::TunerEmulator::~TunerEmulator()
 // Compute the distance of a frequency from the center one.
 uint64_t ts::TunerEmulator::Channel::distance(uint64_t freq) const
 {
-    return uint64_t(std::abs(int64_t(frequency) - int64_t(freq)));
+    return freq > frequency ? freq - frequency : frequency - freq;
 }
 
 // Check if a frequency is in the channel.

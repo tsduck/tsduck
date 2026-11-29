@@ -616,9 +616,11 @@ void ts::DirectShowTest::displayIKsTopologyInfo(::IUnknown* object, const UStrin
                 _output << ", type " << NameGUID(node_type);
             }
             static const ::DWORD MAX_NODE_NAME = 256;
-            ::WCHAR name [MAX_NODE_NAME];
-            ::DWORD name_size;
+            ::WCHAR name[MAX_NODE_NAME];
+            ::DWORD name_size = MAX_NODE_NAME;
             hr = topinfo->get_NodeName(n, name, MAX_NODE_NAME, &name_size);
+            name_size = std::min(name_size, MAX_NODE_NAME - 1);
+            name[name_size] = 0;
             if (ComSuccess(hr, u"IKsTopologyInfo::get_NodeName", NULLREP)) {
                 _output << ", name \"" << ToString(name) << "\"";
             }
@@ -646,14 +648,15 @@ void ts::DirectShowTest::displayBDATopology(::IUnknown* object, const UString& m
     }
     _output << margin << "IBDA_Topology:" << std::endl;
 
-    static const ::ULONG MAX_NODES = 64;
+    static constexpr ::ULONG MAX_NODES = 64;
     ::ULONG count;
     ::HRESULT hr;
 
     // Get node descriptors
-    ::BDANODE_DESCRIPTOR desc [MAX_NODES];
+    ::BDANODE_DESCRIPTOR desc[MAX_NODES];
     count = MAX_NODES;
     hr = topology->GetNodeDescriptors(&count, MAX_NODES, desc);
+    count = std::min(count, MAX_NODES);
     if (!ComSuccess(hr, u"IBDA_Topology::GetNodeDescriptors", _report)) {
         return;
     }
@@ -666,9 +669,10 @@ void ts::DirectShowTest::displayBDATopology(::IUnknown* object, const UString& m
     }
 
     // Get node types
-    ::ULONG types [MAX_NODES];
+    ::ULONG types[MAX_NODES];
     count = MAX_NODES;
     hr = topology->GetNodeTypes(&count, MAX_NODES, types);
+    count = std::min(count, MAX_NODES);
     if (!ComSuccess(hr, u"IBDA_Topology::GetNodeTypes", _report)) {
         return;
     }
@@ -696,6 +700,7 @@ void ts::DirectShowTest::displayBDATopology(::IUnknown* object, const UString& m
     // Get pin types
     count = MAX_NODES;
     hr = topology->GetPinTypes(&count, MAX_NODES, types);
+    count = std::min(count, MAX_NODES);
     if (!ts::ComSuccess(hr, u"IBDA_Topology::GetPinTypes", _report)) {
         return;
     }
@@ -711,9 +716,10 @@ void ts::DirectShowTest::displayBDATopology(::IUnknown* object, const UString& m
     _output << std::endl;
 
     // Get template connections
-    ::BDA_TEMPLATE_CONNECTION conn [MAX_NODES];
+    ::BDA_TEMPLATE_CONNECTION conn[MAX_NODES];
     count = MAX_NODES;
     hr = topology->GetTemplateConnections(&count, MAX_NODES, conn);
+    count = std::min(count, MAX_NODES);
     if (!ts::ComSuccess(hr, u"IBDA_Topology::GetTemplateConnections", _report)) {
         return;
     }

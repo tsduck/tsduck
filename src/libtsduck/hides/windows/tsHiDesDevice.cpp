@@ -688,6 +688,7 @@ bool ts::HiDesDevice::tune(const ModulationArgs& in_params, Report& report)
     params.setDefaultValues();
     if (params.delivery_system != DS_DVB_T) {
         report.error(u"invalid tuning parameters for HiDes device, not DVB-T parameters");
+        return false;
     }
 
     // Stop transmission while tuning.
@@ -861,7 +862,7 @@ bool ts::HiDesDevice::send(const TSPacket* packets, size_t packet_count, Report&
         report.log(2, u"HiDesDevice: calling IOCTL_IT95X_SEND_TS_DATA, size = %d, packets: %d", ioc.size, count);
 
         // Send packets.
-        if (!_guts->ioctlSet(&ioc, sizeof(ioc), report)) {
+        if (!_guts->ioctlSet(&ioc, ::DWORD(ioc.ioSize()), report)) {
             report.error(u"error sending data");
             return false;
         }

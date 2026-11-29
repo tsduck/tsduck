@@ -722,6 +722,7 @@ int ts::DektecControl::Guts::oneDevice(const DektecDevice& device)
         status = dtdev.SetIoConfig(_set_input, DTAPI_IOCONFIG_IODIR, DTAPI_IOCONFIG_INPUT, DTAPI_IOCONFIG_INPUT);
         if (status != DTAPI_OK) {
             std::cerr << "* Error setting port " << _set_input << " to input mode: " << DektecStrError(status) << std::endl;
+            dtdev.Detach();
             return EXIT_FAILURE;
         }
     }
@@ -731,6 +732,7 @@ int ts::DektecControl::Guts::oneDevice(const DektecDevice& device)
         status = dtdev.SetIoConfig(_set_output, DTAPI_IOCONFIG_IODIR, DTAPI_IOCONFIG_OUTPUT, DTAPI_IOCONFIG_OUTPUT);
         if (status != DTAPI_OK) {
             std::cerr << "* Error setting port " << _set_output << " to output mode: " << DektecStrError(status) << std::endl;
+            dtdev.Detach();
             return EXIT_FAILURE;
         }
     }

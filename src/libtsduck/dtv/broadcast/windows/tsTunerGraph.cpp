@@ -96,9 +96,10 @@ bool ts::TunerGraph::initialize(const UString& tuner_name, ::IMoniker* tuner_mon
     // Now, the network provider is connected to the tuner.
     // We can get all supported network types. Note that we query the network provider
     // filter for the capabilities of the tuner filter. Strange but this is the way it works.
-    std::array<::GUID,16> net_types;
-    ::ULONG net_count = ::LONG(net_types.size());
+    std::array<::GUID, 16> net_types;
+    ::ULONG net_count = ::ULONG(net_types.size());
     ::HRESULT hr = _ituner_cap->get_SupportedNetworkTypes(net_count, &net_count, net_types.data());
+    net_count = std::min(net_count, ::ULONG(net_types.size()));
     if (!ComSuccess(hr, u"ITunerCap::get_SupportedNetworkTypes", report)) {
         clear(report);
         return false;
@@ -212,15 +213,15 @@ bool ts::TunerGraph::initialize(const UString& tuner_name, ::IMoniker* tuner_mon
     topology.queryInterface(_tuner_filter.pointer(), ::IID_IBDA_Topology, NULLREP);
     if (!topology.isNull()) {
         // Get node types
-        static const ::ULONG MAX_NODES = 64;
-        ::ULONG count = MAX_NODES;
-        ::ULONG types[MAX_NODES];
-        if (SUCCEEDED(topology->GetNodeTypes(&count, MAX_NODES, types))) {
+        std::array<::ULONG, 64> node_types;
+        ::ULONG node_count = ::ULONG(node_types.size());
+        if (SUCCEEDED(topology->GetNodeTypes(&node_count, node_count, node_types.data()))) {
+            node_count = std::min(node_count, ::ULONG(node_types.size()));
             // Enumerate all node types
-            for (::ULONG n = 0; n < count; ++n) {
+            for (::ULONG n = 0; n < node_count; ++n) {
                 // Get control node for this type
                 ComPtr<::IUnknown> cnode;
-                if (SUCCEEDED(topology->GetControlNode(0, 1, types[n], cnode.creator()))) {
+                if (SUCCEEDED(topology->GetControlNode(0, 1, node_types[n], cnode.creator()))) {
                     findTunerSubinterfaces(cnode);
                 }
             }

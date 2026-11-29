@@ -515,6 +515,7 @@ bool ts::HiDesDevice::tune(const ModulationArgs& in_params, Report& report)
     params.setDefaultValues();
     if (params.delivery_system != DS_DVB_T) {
         report.error(u"invalid tuning parameters for HiDes device, not DVB-T parameters");
+        return false;
     }
 
     // Build frequency + bandwidth parameters.

@@ -204,16 +204,13 @@ void ts::ModulationArgs::setDefaultValues()
             set_default(hierarchy, DEFAULT_HIERARCHY);
             break;
         case DS_DVB_C_ANNEX_A:
-        case DS_DVB_C_ANNEX_C:
-            // DVB-C annex A,C common options (don't apply to annex B).
-            set_default(inner_fec, DEFAULT_INNER_FEC);
-            set_default(symbol_rate, DEFAULT_SYMBOL_RATE_DVBC);
-            [[fallthrough]];
         case DS_DVB_C_ANNEX_B:
-            // DVB-C annex A,B,C common options.
+        case DS_DVB_C_ANNEX_C:
             set_default(frequency, 0);
             set_default(inversion, DEFAULT_INVERSION);
             set_default(modulation, DEFAULT_MODULATION_DVBC);
+            set_default(inner_fec, DEFAULT_INNER_FEC);           // doesn't apply to annex B
+            set_default(symbol_rate, DEFAULT_SYMBOL_RATE_DVBC);  // doesn't apply to annex B
             break;
         case DS_ATSC:
             set_default(frequency, 0);
@@ -241,14 +238,20 @@ void ts::ModulationArgs::setDefaultValues()
             set_default(sb_segment_index, DEFAULT_SB_SEGMENT_INDEX);
             set_default(isdbt_layers, DEFAULT_ISDBT_LAYERS);
             break;
-        case DS_ISDB_C:
         case DS_DVB_C2:
+            set_default(frequency, 0);
+            set_default(inner_fec, DEFAULT_INNER_FEC);
+            set_default(symbol_rate, DEFAULT_SYMBOL_RATE_DVBC);
+            break;
+        case DS_ISDB_C:
         case DS_DVB_H:
         case DS_ATSC_MH:
         case DS_DTMB:
         case DS_CMMB:
         case DS_DAB:
         case DS_DSS:
+            set_default(frequency, 0);
+            break;
         case DS_UNDEFINED:
         default:
             // Unsupported so far.

@@ -448,7 +448,7 @@ bool ts::VatekOutputPlugin::Guts::start()
                         if (is_vatek_success(nres)) {
                             TS_PUSH_WARNING()
                             TS_LLVM_NOWARNING(cast-qual)
-                            plugin->info(u"modulation start - [%s:%s:%d]", vatek_device_get_name(m_hchip), ui_enum_get_str(modulator_type,m_param.modulator.type));
+                            plugin->info(u"modulation start - [%s:%s]", vatek_device_get_name(m_hchip), ui_enum_get_str(modulator_type,m_param.modulator.type));
                             TS_POP_WARNING()
                         }
                         else {

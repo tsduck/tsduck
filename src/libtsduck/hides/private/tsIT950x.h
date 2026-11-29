@@ -5,6 +5,7 @@
 
 #pragma once
 #include <stdint.h>
+#include <stddef.h>
 
 #if defined(__llvm__) || defined(__clang__)
 #pragma clang diagnostic push
@@ -137,9 +138,9 @@ namespace ite {
     // Parameter structure for generic DeviceIoControl.
     struct IoctlGeneric
     {
-        uint32_t code;
-        uint32_t param1;
-        uint32_t param2;
+        uint32_t code = 0;
+        uint32_t param1 = 0;
+        uint32_t param2 = 0;
 
         // Constructor.
         IoctlGeneric(uint32_t c = 0, uint32_t p1 = 0, uint32_t p2 = 0) : code(c), param1(p1), param2(p2) {}
@@ -148,50 +149,53 @@ namespace ite {
     // Parameter structure for DVB-T DeviceIoControl.
     struct IoctlDVBT
     {
-        uint32_t code;
-        uint8_t  code_rate;
-        uint8_t  tx_mode;
-        uint8_t  constellation;
-        uint8_t  guard_interval;
+        uint32_t code = 0;
+        uint8_t  code_rate = 0;
+        uint8_t  tx_mode = 0;
+        uint8_t  constellation = 0;
+        uint8_t  guard_interval = 0;
 
         // Constructor.
-        IoctlDVBT(uint32_t c = 0) : code(c), code_rate(0), tx_mode(0), constellation(0), guard_interval(0) {}
+        IoctlDVBT(uint32_t c = 0) : code(c) {}
     };
 
     // Parameter structure for gain range DeviceIoControl.
     struct IoctlGainRange
     {
-        uint32_t code;
-        uint32_t frequency;  // in kHz
-        uint32_t bandwidth;  // in kHz
-        int32_t  max_gain;
-        int32_t  min_gain;
+        uint32_t code = 0;
+        uint32_t frequency = 0;  // in kHz
+        uint32_t bandwidth = 0;  // in kHz
+        int32_t  max_gain = 0;
+        int32_t  min_gain = 0;
 
         // Constructor.
-        IoctlGainRange(uint32_t c = 0) : code(c), frequency(0), bandwidth(0), max_gain(0), min_gain(0) {}
+        IoctlGainRange(uint32_t c = 0) : code(c) {}
     };
 
     // Parameter structure for DC calibration DeviceIoControl.
     struct IoctlDCCalibration
     {
-        uint32_t code;
-        int32_t  dc_i;
-        int32_t  dc_q;
-        uint8_t  reserved[8];
+        uint32_t code = 0;
+        int32_t  dc_i = 0;
+        int32_t  dc_q = 0;
+        uint8_t  reserved[8] {};
 
         // Constructor.
-        IoctlDCCalibration(uint32_t c = 0) : code(c), dc_i(0), dc_q(0), reserved() {}
+        IoctlDCCalibration(uint32_t c = 0) : code(c) {}
     };
 
     // Parameter structure for transmission of TS data.
     struct IoctlTransmission
     {
-        uint32_t code;
-        uint32_t size;
-        uint8_t  data[IT95X_TX_BLOCK_PKTS * 188];
+        uint32_t code = 0;
+        uint32_t size = 0;
+        uint8_t  data[IT95X_TX_BLOCK_PKTS * 188] {};
 
         // Constructor.
-        IoctlTransmission(uint32_t c = 0) : code(c), size(0) {}
+        IoctlTransmission(uint32_t c = 0) : code(c) {}
+
+        // I/O size: how many bytes to send to DeviceIoControl.
+        size_t ioSize() const { return offsetof(IoctlTransmission, data) + (size < sizeof(data) ? size : sizeof(data)); }
     };
 }
 

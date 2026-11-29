@@ -759,15 +759,10 @@ bool ts::DektecInputPlugin::start()
 
         // For unicast the IP address is actually a don't care, but the DTAPI
         // only accepts 0.0.0.0 or the board own IP address => Check for unicast
-        // IP address and set it to 0.0.0.0, so that DTAPI always accepts it
-        if (!(_guts->ip_pars.m_Ip[0] >= 224 && _guts->ip_pars.m_Ip[0] <= 239)) {
-            // Not in the multicast range => must be unicast
-            _guts->ip_pars.m_Ip[0] = _guts->ip_pars.m_Ip[1] = _guts->ip_pars.m_Ip[2] = _guts->ip_pars.m_Ip[3] = 0;
-        }
-        if (!(_guts->ip_pars.m_Ip2[0] >= 224 && _guts->ip_pars.m_Ip2[0] <= 239)) {
-            // Not in the multicast range => must be unicast
-            _guts->ip_pars.m_Ip2[0] = _guts->ip_pars.m_Ip2[1] = _guts->ip_pars.m_Ip2[2] = _guts->ip_pars.m_Ip2[3] = 0;
-        }
+        // IP address and set it to 0.0.0.0, so that DTAPI always accepts it.
+        const bool ipv6 = (_guts->ip_pars.m_Flags & DTAPI_IP_V6) != 0;
+        clearIfUnicast(_guts->ip_pars.m_Ip, sizeof(_guts->ip_pars.m_Ip), ipv6);
+        clearIfUnicast(_guts->ip_pars.m_Ip2, sizeof(_guts->ip_pars.m_Ip2), ipv6);
 
         status = _guts->chan.SetIpPars(&_guts->ip_pars);
         if (status != DTAPI_OK) {
@@ -795,6 +790,22 @@ bool ts::DektecInputPlugin::start()
     _guts->init_cnt = INIT_RECEIVE_COUNT;
     _guts->is_started = true;
     return true;
+}
+
+
+//----------------------------------------------------------------------------
+// Clear an IP address in a Dtapi::DtIpPars2 if this is a unicast address.
+//----------------------------------------------------------------------------
+
+void ts::DektecInputPlugin::clearIfUnicast(unsigned char* ip, size_t ip_size, bool ipv6)
+{
+    const bool is_multicast =
+        (!ipv6 && ip_size >= 4 && ip[0] >= 224 && ip[0] <= 239) ||
+        (ipv6 && ip_size >= 16 && ip[0] == 0xFF);
+    if (!is_multicast) {
+        // Not in the multicast range => must be unicast => clear the IP address.
+        MemZero(ip, ip_size);
+    }
 }
 
 
