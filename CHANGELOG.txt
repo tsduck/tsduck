@@ -2,7 +2,7 @@ TSDUCK CHANGE LOG AND RELEASE NOTES
 
 -------------------------------------------------------------------------------
 
-VERSION 3.46-4955 (November 2026)
+VERSION 3.46-4984 (December 2026)
 
 [INC] Incompatibilities with previous versions:
 
@@ -94,9 +94,10 @@ VERSION 3.46-4955 (November 2026)
     Normal  Mode  (ISSY field was read as data),  and with null packet deletion
     (DNP field was read as data). Deleted null packets are now reinserted.
   * A complete security audit of the code was conducted using  Claude Opus 5.5.
-    Total findings: 1 critical, 26 high, 56 medium, 133 low, 140 informational.
-    All  critical,  high,  medium  issues  were fixed,  as well as most low and
-    informational ones. The details are not listed here.
+    Total findings:  356 issues,  1 critical,  26 high, 56 medium, 133 low, 140
+    informational.  All issues were addressed,  286 were properly fixed, others
+    are  considered as intentional features or are irrelevant.  The details are
+    not listed here.
 
 -------------------------------------------------------------------------------
 

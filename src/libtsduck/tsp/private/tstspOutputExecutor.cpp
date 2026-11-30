@@ -105,8 +105,10 @@ void ts::tsp::OutputExecutor::main()
         while (!aborted && pkt_remain > 0) {
 
             // Skip dropped packets
-            size_t drop_cnt;
-            for (drop_cnt = 0; drop_cnt < pkt_remain && pkt[drop_cnt].b[0] == 0; drop_cnt++) {}
+            size_t drop_cnt = 0;
+            while (drop_cnt < pkt_remain && pkt[drop_cnt].b[0] == 0) {
+                drop_cnt++;
+            }
 
             pkt += drop_cnt;
             data += drop_cnt;

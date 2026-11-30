@@ -237,8 +237,9 @@ files_order = [
     filetype('Asciidoc',      '*.adoc', '//'),
     filetype('Doxygen',       ['Doxyfile*', '*.dox'], '#'),
     filetype('Packaging',     ['*.nsi', '*.control', '*.spec', '*.perms', '*.rules', '*.pc', 'Dockerfile*', '*.nix'], '#'),
-    filetype(None,            ['.git', '__pycache__', 'bin', 'data', 'installers', 'build', '*.arch-*', '*.user']),
-    filetype(None,            ['.DS_Store', '*.xlsx', '*.pptx', '*.pdf', '*.bin', '*.ts', '*.xcf', '*.png', '*.svg', '*.ico'])
+    filetype(None,            ['.git', '__pycache__', 'bin', 'data', 'installers', 'build', '*.arch-*', '*.user',
+                               '.DS_Store', '*.xlsx', '*.pptx', '*.pdf', '*.bin', '*.ts', '*.xcf', '*.png', '*.svg',
+                               '*.ico', '*.drawio'])
 ]
 
 # Process all files in a directory of the project.
