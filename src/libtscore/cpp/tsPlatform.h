@@ -1327,30 +1327,6 @@ namespace ts {
     };
 
     //!
-    //! Tristate boolean.
-    //! More generally:
-    //! - Zero means false.
-    //! - Any positive value means true.
-    //! - Any negative value means "maybe" or "dont't know".
-    //! @ingroup cpp
-    //!
-    enum class Tristate {
-        Maybe = -1,  //!< Undefined value (and more generally all negative values).
-        False =  0,  //!< Built-in false.
-        True  =  1,  //!< True value (and more generally all positive values).
-    };
-
-    //!
-    //! Normalize any integer value in the range of a Tristate value.
-    //! @ingroup cpp
-    //! @tparam INT An integer type.
-    //! @param [in] i The integer value.
-    //! @return The corresponding Tristate value.
-    //!
-    template <typename INT> requires std::integral<INT>
-    Tristate ToTristate(INT i) { return Tristate(std::max<INT>(-1, std::min<INT>(1, i))); }
-
-    //!
     //! A "false" expression which is built from a template type T.
     //! @ingroup cpp
     //! @tparam T A type, any type but typically a template parameter.
@@ -1360,6 +1336,23 @@ namespace ts {
     //! using a "static_assert(false)". However, static_assert(false) is "ill-formed, no diagnostic required",
     //! meaning that it may compile, or not. It depends on the compiler. To avoid this, we build a non-literal
     //! expression which always evaluates to false but depends on a type, typically a template parameter type.
+    //!
+    //! Sample usage:
+    //! @code
+    //! template <typename INT> requires std::integral<INT>
+    //! void f(INT x)
+    //! {
+    //!     if constexpr (sizeof(INT) == 1 || sizeof(INT) == 2) {
+    //!         // ....
+    //!     }
+    //!     else if constexpr (sizeof(INT) == 4 || sizeof(INT) == 8) {
+    //!         // ....
+    //!     }
+    //!     else {
+    //!         static_assert(ts::dependent_false<INT>, "invalid integer size");
+    //!     }
+    //! }
+    //! @endcode
     //!
     template <typename T>
     constexpr bool dependent_false = std::false_type::value;

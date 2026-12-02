@@ -61,7 +61,6 @@ class UStringTest: public tsunit::Test
     TSUNIT_DECLARE_TEST(LoadSave);
     TSUNIT_DECLARE_TEST(ToDigit);
     TSUNIT_DECLARE_TEST(ToInteger);
-    TSUNIT_DECLARE_TEST(ToTristate);
     TSUNIT_DECLARE_TEST(HexaDecode);
     TSUNIT_DECLARE_TEST(AppendContainer);
     TSUNIT_DECLARE_TEST(AssignContainer);
@@ -1173,68 +1172,6 @@ TSUNIT_DEFINE_TEST(ToInteger)
 
     TSUNIT_ASSERT(!ts::UString(u" , -12345    0x100 ,  0,  7  xxx 45").toIntegers(i32List));
     TSUNIT_ASSERT(i32Ref == i32List);
-}
-
-TSUNIT_DEFINE_TEST(ToTristate)
-{
-    ts::Tristate t;
-
-    t = ts::Tristate::Maybe;
-    TSUNIT_ASSERT(ts::UString(u"yes").toTristate(t));
-    TSUNIT_EQUAL(ts::Tristate::True, t);
-
-    t = ts::Tristate::Maybe;
-    TSUNIT_ASSERT(ts::UString(u"True").toTristate(t));
-    TSUNIT_EQUAL(ts::Tristate::True, t);
-
-    t = ts::Tristate::Maybe;
-    TSUNIT_ASSERT(ts::UString(u"ON").toTristate(t));
-    TSUNIT_EQUAL(ts::Tristate::True, t);
-
-    t = ts::Tristate::Maybe;
-    TSUNIT_ASSERT(ts::UString(u"NO").toTristate(t));
-    TSUNIT_EQUAL(ts::Tristate::False, t);
-
-    t = ts::Tristate::Maybe;
-    TSUNIT_ASSERT(ts::UString(u"FaLsE").toTristate(t));
-    TSUNIT_EQUAL(ts::Tristate::False, t);
-
-    t = ts::Tristate::Maybe;
-    TSUNIT_ASSERT(ts::UString(u"off").toTristate(t));
-    TSUNIT_EQUAL(ts::Tristate::False, t);
-
-    t = ts::Tristate::True;
-    TSUNIT_ASSERT(ts::UString(u"MayBe").toTristate(t));
-    TSUNIT_EQUAL(ts::Tristate::Maybe, t);
-
-    t = ts::Tristate::True;
-    TSUNIT_ASSERT(ts::UString(u"Unknown").toTristate(t));
-    TSUNIT_EQUAL(ts::Tristate::Maybe, t);
-
-    t = ts::Tristate::True;
-    TSUNIT_ASSERT(ts::UString(u"0x0000").toTristate(t));
-    TSUNIT_EQUAL(ts::Tristate::False, t);
-
-    t = ts::Tristate::Maybe;
-    TSUNIT_ASSERT(ts::UString(u"1").toTristate(t));
-    TSUNIT_EQUAL(ts::Tristate::True, t);
-
-    t = ts::Tristate::Maybe;
-    TSUNIT_ASSERT(ts::UString(u"56469").toTristate(t));
-    TSUNIT_EQUAL(ts::Tristate::True, t);
-
-    t = ts::Tristate::True;
-    TSUNIT_ASSERT(ts::UString(u"-1").toTristate(t));
-    TSUNIT_EQUAL(ts::Tristate::Maybe, t);
-
-    t = ts::Tristate::True;
-    TSUNIT_ASSERT(ts::UString(u"-56").toTristate(t));
-    TSUNIT_EQUAL(ts::Tristate::Maybe, t);
-
-    TSUNIT_ASSERT(!ts::UString(u"abcd").toTristate(t));
-    TSUNIT_ASSERT(!ts::UString(u"0df").toTristate(t));
-    TSUNIT_ASSERT(!ts::UString(u"").toTristate(t));
-    TSUNIT_ASSERT(!ts::UString(u" ").toTristate(t));
 }
 
 TSUNIT_DEFINE_TEST(HexaDecode)

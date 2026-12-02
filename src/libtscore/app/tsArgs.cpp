@@ -84,7 +84,6 @@ ts::Args::IOption::IOption(Args*           parent,
     switch (type) {
         case NONE:
         case BOOLEAN:
-        case TRISTATE:
         case IPADDR:
         case IPSOCKADDR:
         case IPSOCKADDR_OA:
@@ -249,7 +248,6 @@ ts::UString ts::Args::IOption::valueDescription(ValueContext ctx) const
         switch (type) {
             case NONE:           break;
             case BOOLEAN:        desc = u"true|false"; break;
-            case TRISTATE:       desc = u"true|false|unknown"; break;
             case FILENAME:       desc = u"file-name"; break;
             case DIRECTORY:      desc = u"directory-name"; break;
             case HEXADATA:       desc = u"hexa-data"; break;
@@ -337,9 +335,6 @@ ts::UString ts::Args::IOption::optionType() const
             break;
         case BOOLEAN:
             desc += u":enum:true,false";
-            break;
-        case TRISTATE:
-            desc += u":enum:true,false,unknown";
             break;
         case ANUMBER:
             desc += u":number";
@@ -911,40 +906,6 @@ void ts::Args::getOptionalBoolValue(std::optional<bool>& value, const UChar* nam
 
 
 //----------------------------------------------------------------------------
-// Get the value of tristate option
-//----------------------------------------------------------------------------
-
-void ts::Args::getTristateValue(Tristate& value, const UChar* name, size_t index) const
-{
-    const IOption& opt(getIOption(name));
-    if (opt.type == INTEGER || opt.type == INTRANGE) {
-        fatalArgError(opt.name, u"is integer, cannot be accessed as tristate");
-    }
-    if (index >= opt.values.size()) {
-        // Option not present, meaning unspecified.
-        value = Tristate::Maybe;
-    }
-    else if (!opt.values[index].string.has_value()) {
-        // Option present without value, meaning true.
-        value = Tristate::True;
-    }
-    else if (!opt.values[index].string->toTristate(value)) {
-        // Value present but not a valid tristate value. Should not occur if the
-        // option was declared using TRISTATE type. So, this must be some string
-        // option and we cannot decide the Tristate value.
-        value = Tristate::Maybe;
-    }
-}
-
-ts::Tristate ts::Args::tristateValue(const UChar* name, size_t index) const
-{
-    Tristate value = Tristate::Maybe;
-    getTristateValue(value, name, index);
-    return value;
-}
-
-
-//----------------------------------------------------------------------------
 // Get the value of an hexadecimal option.
 //----------------------------------------------------------------------------
 
@@ -1302,14 +1263,7 @@ bool ts::Args::validateParameter(IOption& opt, const std::optional<UString>& val
     else if (opt.type == BOOLEAN) {
         bool b;
         if (!val->toBool(b)) {
-            error(u"invalid value %s for %s, use one of true, false", val.value(), opt.display());
-            return false;
-        }
-    }
-    else if (opt.type == TRISTATE) {
-        Tristate t;
-        if (!val->toTristate(t)) {
-            error(u"invalid value %s for %s, use one of %s", val.value(), opt.display(), UString::TristateNamesList());
+            error(u"invalid value %s for %s, use one of true, false, yes, no, on, off", val.value(), opt.display());
             return false;
         }
     }

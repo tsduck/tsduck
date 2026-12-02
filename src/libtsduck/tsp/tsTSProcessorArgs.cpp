@@ -160,7 +160,7 @@ void ts::TSProcessorArgs::defineArgs(Args& args)
               u"This option is useful only when an output plugin or device has problems with large output requests. "
               u"This option forces multiple smaller send operations.");
 
-    args.option(u"realtime", 'r', Args::TRISTATE, 0, 1, -255, 256, true);
+    args.option(u"realtime", 'r', Args::BOOLEAN, 0, 1, 0, 0, true); // optional bool value
     args.help(u"realtime",
               u"Specifies if tsp and all plugins should use default values for real-time "
               u"or offline processing. By default, if any plugin prefers real-time, the "
@@ -207,7 +207,7 @@ bool ts::TSProcessorArgs::loadArgs(DuckContext& duck, Args& args)
     args.getIntValue(init_input_pkt, u"initial-input-packets", 0);
     args.getIntValue(instuff_start, u"add-start-stuffing", 0);
     args.getIntValue(instuff_stop, u"add-stop-stuffing", 0);
-    args.getTristateValue(realtime, u"realtime");
+    args.getOptionalBoolValue(realtime, u"realtime", true);
     args.getChronoValue(receive_timeout, u"receive-timeout");
     args.getChronoValue(final_wait, u"final-wait", cn::milliseconds(-1));
     args.getChronoValue(control.receive_timeout, u"control-timeout", DEFAULT_CONTROL_TIMEOUT);

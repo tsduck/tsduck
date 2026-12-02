@@ -1402,21 +1402,6 @@ ts::UString ts::UString::OnOff(bool b)
     return b ? u"on" : u"off";
 }
 
-ts::UString ts::UString::TristateYesNo(Tristate b)
-{
-    return int(b) < 0 ? u"maybe" : YesNo(bool(b));
-}
-
-ts::UString ts::UString::TristateTrueFalse(Tristate b)
-{
-    return int(b) < 0 ? u"unknown" : TrueFalse(bool(b));
-}
-
-ts::UString ts::UString::TristateOnOff(Tristate b)
-{
-    return int(b) < 0 ? u"unknown" : OnOff(bool(b));
-}
-
 ts::UString ts::UString::AfterBytes(const std::streampos& position)
 {
     const int64_t bytes = int64_t(position);
@@ -1782,84 +1767,6 @@ bool ts::UString::toBool(bool& value) const
     }
     else {
         value = ival != 0;
-        return true;
-    }
-}
-
-
-//----------------------------------------------------------------------------
-// Convert a string into a Tristate value.
-//----------------------------------------------------------------------------
-
-namespace {
-
-    // An enumeration for Tristate values. We use very large integer values
-    // for predefined strings to avoid clash with user-specified values.
-    enum : ts::Names::int_t {
-        TSE_FALSE = std::numeric_limits<ts::Names::int_t>::min(),
-        TSE_TRUE,
-        TSE_YES,
-        TSE_NO,
-        TSE_ON,
-        TSE_OFF,
-        TSE_MAYBE,
-        TSE_UNKNOWN,
-        TSE_LAST  // Last predefined value
-    };
-
-    const ts::Names& TristateEnum()
-    {
-        // Thread-safe init-safe static data pattern:
-        static const ts::Names data {
-            {u"false",   TSE_FALSE},
-            {u"true",    TSE_TRUE},
-            {u"yes",     TSE_YES},
-            {u"no",      TSE_NO},
-            {u"on",      TSE_ON},
-            {u"off",     TSE_OFF},
-            {u"maybe",   TSE_MAYBE},
-            {u"unknown", TSE_UNKNOWN},
-        };
-        return data;
-    }
-}
-
-ts::UString ts::UString::TristateNamesList()
-{
-    return TristateEnum().nameList();
-}
-
-bool ts::UString::toTristate(Tristate& value) const
-{
-    const Names::int_t i_value = TristateEnum().value(*this, false);
-
-    if (i_value == Names::UNKNOWN) {
-        // Invalid string and invalid integer.
-        value = Tristate::Maybe;
-        return false;
-    }
-    else {
-        // Valid string or integer.
-        switch (i_value) {
-            case TSE_FALSE:
-            case TSE_NO:
-            case TSE_OFF:
-                value = Tristate::False;
-                break;
-            case TSE_TRUE:
-            case TSE_YES:
-            case TSE_ON:
-                value = Tristate::True;
-                break;
-            case TSE_MAYBE:
-            case TSE_UNKNOWN:
-                value = Tristate::Maybe;
-                break;
-            default:
-                // Got an integer value.
-                value = ToTristate(i_value);
-                break;
-        }
         return true;
     }
 }

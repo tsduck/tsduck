@@ -311,8 +311,7 @@ namespace ts {
             INTRANGE,       //!< Range of integer values "first-last", must set min & max values.
             ANUMBER,        //!< A subclass of AbstractNumber.
             CHRONO,         //!< Any instantiation of std::chrono::duration.
-            BOOLEAN,        //!< Boolean value ("true", "false", "yes", "no").
-            TRISTATE,       //!< Tristate value, ts::Maybe if absent.
+            BOOLEAN,        //!< Boolean value ("true", "false", "yes", "no", "on", "off", "1", "0").
             IPADDR,         //!< IP address or host name translating to an address.
             IPSOCKADDR,     //!< IP socket address (or host name) and port, both are mandatory.
             IPSOCKADDR_OA,  //!< IP socket address (or host name) and port, address is optional.
@@ -1091,40 +1090,6 @@ namespace ts {
         //! (set to uninitialized) when @a clear_if_absent it true. Otherwise, it is left unmodified.
         //!
         void getOptionalBoolValue(std::optional<bool>& value, const UChar* name = nullptr, bool clear_if_absent = false) const;
-
-        //!
-        //! Get the value of tristate option in the last analyzed command line.
-        //!
-        //! @param [out] value A variable receiving the tristate value of the option or parameter.
-        //! The returned value is always one of the three valid Tristate values.
-        //! When the option or parameter is not present in the command line or with fewer occurrences
-        //! than @a index, the returned value is Maybe. For options with optional values, if the
-        //! the option is present without value, the returned value is TRUE.
-        //! @param [in] name The full name of the option. If the parameter is a null pointer or
-        //! an empty string, this specifies a parameter, not an option. If the specified option
-        //! was not declared in the syntax of the command or declared as a non-string type,
-        //! a fatal error is reported.
-        //! @param [in] index The occurrence of the option to return. Zero designates the
-        //! first occurrence.
-        //!
-        void getTristateValue(Tristate& value, const UChar* name = nullptr, size_t index = 0) const;
-
-        //!
-        //! Get the value of tristate option in the last analyzed command line.
-        //!
-        //! @param [in] name The full name of the option. If the parameter is a null pointer or
-        //! an empty string, this specifies a parameter, not an option. If the specified option
-        //! was not declared in the syntax of the command or declared as a non-string type,
-        //! a fatal error is reported.
-        //! @param [in] index The occurrence of the option to return. Zero designates the
-        //! first occurrence.
-        //! @return The tristate value of the option or parameter.
-        //! The returned value is always one of the three valid Tristate values.
-        //! When the option or parameter is not present in the command line or with fewer occurrences
-        //! than @a index, the returned value is Maybe. For options with optional values, if the
-        //! the option is present without value, the returned value is TRUE.
-        //!
-        Tristate tristateValue(const UChar* name = nullptr, size_t index = 0) const;
 
         //!
         //! Get the value of an hexadecimal option in the last analyzed command line.

@@ -38,10 +38,10 @@ namespace ts {
         BitRate           fixed_bitrate = 0;        //!< Fixed input bitrate (user-specified).
         cn::milliseconds  bitrate_adj = DEFAULT_BITRATE_INTERVAL; //!< Bitrate adjust interval.
         PacketCounter     init_bitrate_adj = DEFAULT_INIT_BITRATE_PKT_INTERVAL; //!< As long as input bitrate is unknown, reevaluate periodically.
-        Tristate          realtime = Tristate::Maybe; //!< Use real-time options.
-        cn::milliseconds  receive_timeout {};       //!< Timeout on input operations.
-        cn::milliseconds  final_wait = cn::milliseconds(-1);     //!< Time to wait after last input packet. Zero means infinite, negative means none.
-        RestArgs          control {u"control port", u"control"}; //!< Options for remote control (TCP/clear or TCP/TLS).
+        std::optional<bool>    realtime {};         //!< Use real-time options. If unset, implicit "true" only if any plugin in the chain is declared as real-time.
+        cn::milliseconds       receive_timeout {};  //!< Timeout on input operations.
+        cn::milliseconds       final_wait = cn::milliseconds(-1);     //!< Time to wait after last input packet. Zero means infinite, negative means none.
+        RestArgs               control {u"control port", u"control"}; //!< Options for remote control (TCP/clear or TCP/TLS).
         DuckContext::SavedArgs duck_args {};        //!< Default TSDuck context options for all plugins. Each plugin can override them in its context.
         PluginOptions          input {};            //!< Input plugin description.
         PluginOptionsVector    plugins {};          //!< Packet processor plugins descriptions.

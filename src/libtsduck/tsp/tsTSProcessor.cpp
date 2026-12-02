@@ -114,22 +114,22 @@ bool ts::TSProcessor::start(const TSProcessorArgs& args)
         _output = new tsp::OutputExecutor(_core, _tsp_options, *this, _tsp_options.output, ThreadAttributes().setPriority(ts::ThreadAttributes::GetHighPriority()));
         _output->ringInsertAfter(_input);
 
-        // Check if at least one plugin prefers real-time defaults.
-        bool realtime = _tsp_options.realtime == Tristate::True || _input->isRealTime() || _output->isRealTime();
+        // Check if real-time default are explicitly required of if at least one plugin prefers real-time defaults.
+        bool realtime = (_tsp_options.realtime.has_value() && *_tsp_options.realtime) || _input->isRealTime() || _output->isRealTime();
 
+        // Build the ring of all plugins and continue checking if a plugin prefers real-time defaults.
         for (size_t i = 0; i < _tsp_options.plugins.size(); ++i) {
             tsp::PluginExecutor* p = new tsp::ProcessorExecutor(_core, _tsp_options, *this, i, ThreadAttributes());
             p->ringInsertBefore(_output);
             realtime = realtime || p->isRealTime();
         }
 
-        // Check if realtime defaults are explicitly disabled.
-        if (_tsp_options.realtime == Tristate::False) {
+        // Check if realtime defaults are explicitly disabled. In that case, ignore real-time preferences for plugins.
+        if (_tsp_options.realtime.has_value() && !*_tsp_options.realtime) {
             realtime = false;
         }
 
-        // Now, we definitely know if we are in offline or realtime mode.
-        // Adjust some default parameters.
+        // Now, we definitely know if we are in offline or realtime mode. Adjust some default parameters.
         _tsp_options.applyDefaults(realtime);
 
         // Exit on error when initializing the plugins.
