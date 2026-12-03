@@ -40,7 +40,7 @@ namespace ts::hls {
         virtual bool start() override;
         virtual bool stop() override;
         virtual bool isRealTime() override;
-        virtual bool send(const TSPacket*, const TSPacketMetadata* pkt_data, size_t) override;
+        virtual bool send(const TSPacket*, const TSPacketMetadata*, size_t) override;
 
     private:
         // Command line options.
@@ -100,8 +100,5 @@ namespace ts::hls {
 
         // Check if the current segment starts on a closed intra image, from its first packets.
         void checkIndependentSegment(const TSPacket&);
-
-        // Check if the start of a video PES packet is a closed intra image. Unset if more data is needed.
-        std::optional<bool> isClosedIntraImage(const uint8_t* data, size_t size) const;
     };
 }

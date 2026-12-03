@@ -555,3 +555,54 @@ size_t ts::PESPacket::FindIntraImage(const uint8_t* data, size_t size, uint8_t s
     // No intra-image found.
     return NPOS;
 }
+
+
+//----------------------------------------------------------------------------
+// Check if a truncated PES packet may contain a closed intra image.
+//----------------------------------------------------------------------------
+
+std::optional<bool> ts::PESPacket::IsClosedIntraImage(const uint8_t* data, size_t size, uint8_t stream_type)
+{
+    const size_t header_size = HeaderSize(data, size);
+    if (header_size == 0) {
+        return false;
+    }
+    const uint8_t* const es_data = data + header_size;
+    const size_t es_size = size - header_size;
+
+    // AVC, HEVC, VVC: the first slice shall be an IDR picture.
+    AccessUnitIterator au(es_data, es_size, stream_type);
+    if (au.isValid()) {
+        for (; !au.atEnd(); au.next()) {
+            const uint8_t type = au.currentAccessUnitType();
+            if (au.videoFormat() == CodecType::AVC && type >= AVC_AUT_NON_IDR && type <= AVC_AUT_IDR) {
+                return type == AVC_AUT_IDR;
+            }
+            else if (au.videoFormat() == CodecType::HEVC && type <= HEVC_AUT_RSV_VCL31) {
+                return type == HEVC_AUT_IDR_W_RADL || type == HEVC_AUT_IDR_N_LP;
+            }
+            else if (au.videoFormat() == CodecType::VVC && type <= VVC_AUT_RSV_IRAP_11) {
+                return type == VVC_AUT_IDR_W_RADL || type == VVC_AUT_IDR_N_LP;
+            }
+        }
+        return std::nullopt;
+    }
+
+    // MPEG-1/2 video: the first picture shall follow a GOP header with closed_gop set.
+    if (IsMPEG2Video(data, size, stream_type)) {
+        for (size_t i = 0; i + 3 < es_size; ++i) {
+            if (es_data[i] == 0x00 && es_data[i + 1] == 0x00 && es_data[i + 2] == 0x01) {
+                if (es_data[i + 3] == PST_GROUP) {
+                    return i + 7 < es_size ? std::optional<bool>((es_data[i + 7] & 0x40) != 0) : std::nullopt;
+                }
+                else if (es_data[i + 3] == PST_PICTURE) {
+                    return false;
+                }
+            }
+        }
+        return std::nullopt;
+    }
+
+    // Other codecs: cannot tell.
+    return false;
+}

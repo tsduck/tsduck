@@ -348,7 +348,7 @@ namespace ts {
         static bool HasCommonVideoHeader(const uint8_t* data, size_t size);
 
         //!
-        //! Check if a truncated PES packet may contain the start of an intra-coded image.
+        //! Check if a truncated PES packet may contain the start of any type of intra-coded image.
         //! @param [in] data Address of data to check, typically the start of a PES packet.
         //! @param [in] size Data size in bytes.
         //! @param [in] stream_type Optional stream type, as found in the PMT. Used as a hint.
@@ -361,6 +361,21 @@ namespace ts {
         //! return NPOS, even though a larger piece of information may contain one.
         //!
         static size_t FindIntraImage(const uint8_t* data, size_t size, uint8_t stream_type = ST_NULL, CodecType default_format = CodecType::UNDEFINED);
+
+        //!
+        //! Check if a truncated PES packet may contain a closed intra image.
+        //! A closed intra image is an I-frame which is followed by images which do not need prior images.
+        //! On the contrary, after the initial I-frame, an open GOP may contain B-frames which are transmitted
+        //! after the initial I-frame but which must be presented before it and require reference images from
+        //! the previous GOP. A closed intra image can be used as the initial frame for an independent segment
+        //! while other types of I-frames cannot.
+        //! @param [in] data Address of data to check, typically the start of a PES packet.
+        //! @param [in] size Data size in bytes.
+        //! @param [in] stream_type Optional stream type, as found in the PMT. Used as a hint.
+        //! @return A tristate optional boolean. When set to true or false, indicate that packet contains or doesn't
+        //! contain a closed intra image. Return an unset value if more data are needed to decide.
+        //!
+        static std::optional<bool> IsClosedIntraImage(const uint8_t* data, size_t size, uint8_t stream_type = ST_NULL);
 
     private:
         // Private fields

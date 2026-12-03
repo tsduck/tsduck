@@ -13,11 +13,6 @@
 #include "tsPESPacket.h"
 #include "tsPAT.h"
 #include "tsPMT.h"
-#include "tsAccessUnitIterator.h"
-#include "tsMPEG2.h"
-#include "tsAVC.h"
-#include "tsHEVC.h"
-#include "tsVVC.h"
 
 TS_REGISTER_OUTPUT_PLUGIN(u"hls", ts::hls::OutputPlugin);
 
@@ -230,8 +225,13 @@ bool ts::hls::OutputPlugin::start()
     _all_independent = true;
     if (!_playlist_file.empty()) {
         _playlist.reset(_playlist_type, _playlist_file);
-        _playlist.setSegmentTargetDuration(_target_duration);
         _playlist.setMediaSequence(_initial_media_seq);
+        // RFC 8216 4.4.3.1 says that the EXT-X-TARGETDURATION, in seconds, must be an upper bound
+        // on the duration of all media segments in the playlist. Because we use _target_duration
+        // as a trigger to close the segment as soon as possible, the actual duration is almost
+        // always greater than that. We also anticipate that we will be able to close the segment
+        // within one second after max extra duration. Therefore, we use the specified value + 1 second.
+        _playlist.setSegmentTargetDuration(_target_duration + _max_extra_duration + cn::seconds(1));
     }
     return true;
 }
@@ -340,8 +340,20 @@ bool ts::hls::OutputPlugin::closeCurrentSegment(bool endOfStream)
         }
         else {
             // Completely unknown bitrate, we build a fake one based on the target duration.
-            seg.duration = cn::duration_cast<cn::milliseconds>(_target_duration);
+            seg.duration = _target_duration;
             seg.bitrate = _use_bitrate_tag ? PacketBitRate(seg_packets, seg.duration) : 0;
+        }
+        if (seg.duration > _playlist.segmentTargetDuration()) {
+            // This shouldn't happen in theory. In practice, this means that we couldn't close the segment within the
+            // specified target duration + 1 second. In that case, we update the EXT-X-TARGETDURATION of the playlist.
+            // If the playlist has never been written (VoD), this is perfectly valid. In the case of a live or event
+            // playlist for which we update an already saved playlist, this is forbidden. RFC 8216 6.2.1 says that
+            // the EXT-X-TARGETDURATION shall not be updated. However, it is also forbidden to specify a target
+            // duration which is lower than the duration of a segment. Between two forbidden situations, we choose
+            // the more accurate one, the one with a modified but more accurate EXT-X-TARGETDURATION.
+            const cn::seconds new_target = cn::ceil<cn::seconds>(seg.duration);
+            warning(u"updating playlist target duration from %s to %s", _playlist.segmentTargetDuration(), new_target);
+            _playlist.setSegmentTargetDuration(new_target);
         }
         _playlist.addSegment(seg);
         _all_independent = _all_independent && _seg_independent.value_or(false);
@@ -509,14 +521,14 @@ void ts::hls::OutputPlugin::checkIndependentSegment(const TSPacket& pkt)
         _seg_early_pids.set(pid);
     }
     else if (pid == _video_pid && pkt.hasPayload()) {
-        if (_seg_early_pids.test(pid) || !pkt.isClear() || pkt.getPUSI() != _seg_first_pes.empty() || _seg_first_pes.size() >= 65536) {
+        if (_seg_early_pids.test(pid) || !pkt.isClear() || pkt.getPUSI() != _seg_first_pes.empty() || _seg_first_pes.size() > 0xFFFF) {
             // Video before the PMT, scrambled, the segment starts in the middle of a PES packet, or no picture at the start of the first PES packet.
             _seg_independent = false;
         }
         else {
             // The picture may start after a few packets of parameter sets and SEI.
             _seg_first_pes.append(pkt.getPayload(), pkt.getPayloadSize());
-            _seg_independent = isClosedIntraImage(_seg_first_pes.data(), _seg_first_pes.size());
+            _seg_independent = PESPacket::IsClosedIntraImage(_seg_first_pes.data(), _seg_first_pes.size(), _video_stream_type);
         }
         if (_seg_independent.has_value()) {
             _seg_first_pes.clear();
@@ -526,63 +538,12 @@ void ts::hls::OutputPlugin::checkIndependentSegment(const TSPacket& pkt)
 
 
 //----------------------------------------------------------------------------
-// Check if the start of a video PES packet is a closed intra image.
-//----------------------------------------------------------------------------
-
-std::optional<bool> ts::hls::OutputPlugin::isClosedIntraImage(const uint8_t* data, size_t size) const
-{
-    const size_t header_size = PESPacket::HeaderSize(data, size);
-    if (header_size == 0) {
-        return false;
-    }
-    const uint8_t* const es_data = data + header_size;
-    const size_t es_size = size - header_size;
-
-    // AVC, HEVC, VVC: the first slice shall be an IDR picture.
-    AccessUnitIterator au(es_data, es_size, _video_stream_type);
-    if (au.isValid()) {
-        for (; !au.atEnd(); au.next()) {
-            const uint8_t type = au.currentAccessUnitType();
-            if (au.videoFormat() == CodecType::AVC && type >= AVC_AUT_NON_IDR && type <= AVC_AUT_IDR) {
-                return type == AVC_AUT_IDR;
-            }
-            else if (au.videoFormat() == CodecType::HEVC && type <= HEVC_AUT_RSV_VCL31) {
-                return type == HEVC_AUT_IDR_W_RADL || type == HEVC_AUT_IDR_N_LP;
-            }
-            else if (au.videoFormat() == CodecType::VVC && type <= VVC_AUT_RSV_IRAP_11) {
-                return type == VVC_AUT_IDR_W_RADL || type == VVC_AUT_IDR_N_LP;
-            }
-        }
-        return std::nullopt;
-    }
-
-    // MPEG-1/2 video: the first picture shall follow a GOP header with closed_gop set.
-    if (PESPacket::IsMPEG2Video(data, size, _video_stream_type)) {
-        for (size_t i = 0; i + 3 < es_size; ++i) {
-            if (es_data[i] == 0x00 && es_data[i + 1] == 0x00 && es_data[i + 2] == 0x01) {
-                if (es_data[i + 3] == PST_GROUP) {
-                    return i + 7 < es_size ? std::optional<bool>((es_data[i + 7] & 0x40) != 0) : std::nullopt;
-                }
-                else if (es_data[i + 3] == PST_PICTURE) {
-                    return false;
-                }
-            }
-        }
-        return std::nullopt;
-    }
-
-    // Other codecs: cannot tell.
-    return false;
-}
-
-
-//----------------------------------------------------------------------------
 // Output method
 //----------------------------------------------------------------------------
 
-bool ts::hls::OutputPlugin::send(const TSPacket* pkt, const TSPacketMetadata* pktData, size_t packetCount)
+bool ts::hls::OutputPlugin::send(const TSPacket* pkt, const TSPacketMetadata* pkt_mdata, size_t packet_count)
 {
-    const TSPacket* const last_pkt = pkt + packetCount;
+    const TSPacket* const last_pkt = pkt + packet_count;
     bool ok = true;
 
     // Process packets one by one.
@@ -623,7 +584,7 @@ bool ts::hls::OutputPlugin::send(const TSPacket* pkt, const TSPacketMetadata* pk
                 renew_now = _segment_file.writePacketsCount() >= _fixed_segment_size;
             }
             else if (!_seg_close_pending) {
-                if (pktData->hasAnyLabel(_close_labels)) {
+                if (pkt_mdata->hasAnyLabel(_close_labels)) {
                     // This packet is a trigger to close the segment as soon as possible.
                     _seg_close_pending = true;
                 }
@@ -671,7 +632,7 @@ bool ts::hls::OutputPlugin::send(const TSPacket* pkt, const TSPacketMetadata* pk
 
         // Process next packet.
         ++pkt;
-        ++pktData;
+        ++pkt_mdata;
     }
     return ok;
 }

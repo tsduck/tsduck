@@ -98,9 +98,12 @@ namespace {
         const bool intra = start != GOPStart::AVC_NO_INTRA && frame % FRAME_RATE == 0;
         const uint64_t pts = frame * 3600;
 
-        ts::ByteBlock pes({0x00, 0x00, 0x01, 0xE0, 0x00, 0x00, 0x80, 0x80, 0x05,
-                           uint8_t(0x21 | ((pts >> 29) & 0x0E)), uint8_t(pts >> 22), uint8_t(0x01 | ((pts >> 14) & 0xFE)),
-                           uint8_t(pts >> 7), uint8_t(0x01 | ((pts << 1) & 0xFE))});
+        ts::ByteBlock pes{0x00, 0x00, 0x01, 0xE0, 0x00, 0x00, 0x80, 0x80, 0x05,
+                          uint8_t(0x21 | ((pts >> 29) & 0x0E)),
+                          uint8_t(pts >> 22),
+                          uint8_t(0x01 | ((pts >> 14) & 0xFE)),
+                          uint8_t(pts >> 7),
+                          uint8_t(0x01 | ((pts << 1) & 0xFE))};
 
         if (IsMPEG2(start)) {
             if (intra) {
@@ -260,7 +263,7 @@ TSUNIT_DEFINE_TEST(MaxExtraDuration)
 // EXT-X-INDEPENDENT-SEGMENTS is only valid when all segments start on a closed random access point.
 TSUNIT_DEFINE_TEST(IndependentSegments)
 {
-    const ts::UStringVector args({u"--intra-close", u"--duration", u"2", u"--max-extra-duration", u"1"});
+    const ts::UStringVector args {u"--intra-close", u"--duration", u"2", u"--max-extra-duration", u"1"};
     const ts::UString tag(u"#EXT-X-INDEPENDENT-SEGMENTS");
 
     TSUNIT_ASSERT(HasTag(RunHLS(BuildStream(GOPStart::AVC_IDR), _temp_dir_name, args), tag));
