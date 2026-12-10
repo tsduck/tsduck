@@ -112,7 +112,7 @@ bool ts::SRTOutputPlugin::send(const TSPacket* packets, const TSPacketMetadata* 
 // Implementation of TSDatagramOutputHandlerInterface: send one datagram.
 //----------------------------------------------------------------------------
 
-bool ts::SRTOutputPlugin::sendDatagram(const void* address, size_t size)
+bool ts::SRTOutputPlugin::sendDatagram(const void* address, size_t size, bool& drop_remaining_packets)
 {
     // Loop on restart with multiple sessions.
     for (;;) {

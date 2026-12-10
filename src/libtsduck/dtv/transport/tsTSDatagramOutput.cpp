@@ -257,10 +257,12 @@ bool ts::TSDatagramOutput::open()
 bool ts::TSDatagramOutput::close(const BitRate& bitrate, bool abort)
 {
     bool success = true;
+    bool drop_remaining_packets = false;
+
     if (_is_open) {
         // Flush incomplete datagram, if any.
         if (_out_count > 0 && !abort) {
-            success = sendPackets(_out_buffer.data(), _out_buffer_rs.data(), _out_count, bitrate);
+            success = sendPackets(_out_buffer.data(), _out_buffer_rs.data(), _out_count, bitrate, drop_remaining_packets);
             _out_count = 0;
         }
         if (_raw_udp) {
@@ -268,6 +270,7 @@ bool ts::TSDatagramOutput::close(const BitRate& bitrate, bool abort)
         }
         _is_open = false;
     }
+
     return success;
 }
 
@@ -334,7 +337,10 @@ bool ts::TSDatagramOutput::send(const TSPacket* pkt, const TSPacketMetadata* met
     assert(_pkt_burst > 0);
     const size_t min_burst = _enforce_burst ? _pkt_burst : 1;
 
-     // First, with --enforce-burst, continue to fill the output buffer if not empty.
+    // When set to true by a handler, need to drop all buffered packets.
+    bool drop_remaining_packets = false;
+
+    // First, with --enforce-burst, continue to fill the output buffer if not empty.
     if (_out_count > 0) {
         // Copy as many packets as possible in output buffer.
         const size_t count = std::min(packet_count, _pkt_burst - _out_count);
@@ -347,7 +353,7 @@ bool ts::TSDatagramOutput::send(const TSPacket* pkt, const TSPacketMetadata* met
 
         // Send the output buffer when full.
         if (_out_count == _pkt_burst) {
-            if (!sendPackets(_out_buffer.data(), _out_buffer_rs.data(), _out_count, bitrate)) {
+            if (!sendPackets(_out_buffer.data(), _out_buffer_rs.data(), _out_count, bitrate, drop_remaining_packets)) {
                 return false;
             }
             _out_count = 0;
@@ -355,9 +361,9 @@ bool ts::TSDatagramOutput::send(const TSPacket* pkt, const TSPacketMetadata* met
     }
 
     // Send subsequent packets from the global buffer.
-    while (packet_count >= min_burst) {
+    while (packet_count >= min_burst && !drop_remaining_packets) {
         size_t count = std::min(packet_count, _pkt_burst);
-        if (!sendPackets(pkt, metadata, count, bitrate)) {
+        if (!sendPackets(pkt, metadata, count, bitrate, drop_remaining_packets)) {
             return false;
         }
         if (metadata != nullptr) {
@@ -367,9 +373,15 @@ bool ts::TSDatagramOutput::send(const TSPacket* pkt, const TSPacketMetadata* met
         packet_count -= count;
     }
 
-    // If remaining packets are present, save them in output buffer.
+    // If remaining packets are present, drop or save them in output buffer.
     if (packet_count > 0) {
-        bufferPackets(pkt, metadata, packet_count);
+        if (drop_remaining_packets) {
+            // Count dropped packet to keep timestamp synchronous.
+            _pkt_count += packet_count;
+        }
+        else {
+            bufferPackets(pkt, metadata, packet_count);
+        }
     }
     return true;
 }
@@ -379,7 +391,7 @@ bool ts::TSDatagramOutput::send(const TSPacket* pkt, const TSPacketMetadata* met
 // Send contiguous packets in one single datagram.
 //----------------------------------------------------------------------------
 
-bool ts::TSDatagramOutput::sendPackets(const TSPacket* pkt, const TSPacketMetadata* metadata, size_t packet_count, const BitRate& bitrate)
+bool ts::TSDatagramOutput::sendPackets(const TSPacket* pkt, const TSPacketMetadata* metadata, size_t packet_count, const BitRate& bitrate, bool& drop_remaining_packets)
 {
     bool status = true;
 
@@ -477,17 +489,17 @@ bool ts::TSDatagramOutput::sendPackets(const TSPacket* pkt, const TSPacketMetada
             MemCopy(buf, pkt, packet_count * PKT_SIZE);
             buffer.resize(RTP_HEADER_SIZE + packet_count * PKT_SIZE);
         }
-        status = _output->sendDatagram(buffer.data(), buffer.size());
+        status = _output->sendDatagram(buffer.data(), buffer.size(), drop_remaining_packets);
     }
     else if (_rs204_format) {
         // No RTP header, add TS trailer after each packet.
         ByteBlock buffer(packet_count * PKT_RS_SIZE);
         serialize(buffer.data(), buffer.size(), pkt, metadata, packet_count);
-        status = _output->sendDatagram(buffer.data(), buffer.size());
+        status = _output->sendDatagram(buffer.data(), buffer.size(), drop_remaining_packets);
     }
     else {
         // No RTP, no trailer, send TS packets directly as datagram.
-        status = _output->sendDatagram(pkt, packet_count * PKT_SIZE);
+        status = _output->sendDatagram(pkt, packet_count * PKT_SIZE, drop_remaining_packets);
     }
 
     // Count packets datagram per datagram.
@@ -502,7 +514,7 @@ bool ts::TSDatagramOutput::sendPackets(const TSPacket* pkt, const TSPacketMetada
 // The object is its own handler in case of raw UDP output.
 //----------------------------------------------------------------------------
 
-bool ts::TSDatagramOutput::sendDatagram(const void* address, size_t size)
+bool ts::TSDatagramOutput::sendDatagram(const void* address, size_t size, bool& drop_remaining_packets)
 {
     return _sock.send(address, size);
 }

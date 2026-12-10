@@ -33,8 +33,10 @@ namespace ts {
         //! Must be implemented by classes which are in charge of sending datagrams.
         //! @param [in] address Address of datagram content.
         //! @param [in] size Size in bytes of datagram content.
+        //! @param [in,out] drop_remaining_packets When set to true by the handler, the calling TSDatagramOutput
+        //! must drop all buffered packets without trying to send them. On input, this value is set to false.
         //! @return True on success, false on error.
         //!
-        virtual bool sendDatagram(const void* address, size_t size) = 0;
+        virtual bool sendDatagram(const void* address, size_t size, bool& drop_remaining_packets) = 0;
     };
 }

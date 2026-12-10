@@ -267,11 +267,13 @@ void ts::TimeRefPlugin::processSection(uint8_t* section, size_t size)
 
     // Decode UTC time in section.
     // TDT and TOT both store a UTC time in first 5 bytes of short section payload.
-    Time time;
-    if (!DecodeMJD(section + SHORT_SECTION_HEADER_SIZE, MJD_FULL, time)) {
+    Time original_time;
+    Time new_time;
+    if (!DecodeMJD(section + SHORT_SECTION_HEADER_SIZE, MJD_FULL, original_time)) {
         warning(u"error decoding UTC time from TDT/TOT");
         return;
     }
+    new_time = original_time;
 
     // Compute updated time.
     if (_use_timeref) {
@@ -292,25 +294,27 @@ void ts::TimeRefPlugin::processSection(uint8_t* section, size_t size)
 
         // Configure EIT processor if time offset not yet known.
         if (_update_eit && !_eit_active) {
-            const cn::milliseconds add = _timeref - time;
+            const cn::milliseconds add = _timeref - new_time;
             verbose(u"adding %'s to all event start time in EIT's", add);
             _eit_processor.addStartTimeOffet(add, _eit_date_only);
             _eit_active = true;
         }
 
         // Use the compute time reference as new TDT/TOT time.
-        time = _timeref;
+        new_time = _timeref;
     }
     else {
         // Apply time offset.
-        time += _add_milliseconds;
+        new_time += _add_milliseconds;
     }
 
     // Do we need to update the table?
     if ((tid == TID_TDT && _update_tdt) || (tid == TID_TOT && _update_tot)) {
 
+        verbose(u"updating %s: %s -> %s, %+'d ms", tid == TID_TDT ? u"TDT" : u"TOT", original_time, new_time, new_time - original_time);
+
         // Update UTC time in section
-        if (!EncodeMJD(time, section + SHORT_SECTION_HEADER_SIZE, MJD_FULL)) {
+        if (!EncodeMJD(new_time, section + SHORT_SECTION_HEADER_SIZE, MJD_FULL)) {
             warning(u"error encoding UTC time into TDT/TOT");
             return;
         }

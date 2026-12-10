@@ -39,6 +39,6 @@ namespace ts {
         SRTSocket        _sock {this};         // Outgoing SRT socket.
 
         // Implementation of TSDatagramOutputHandlerInterface.
-        virtual bool sendDatagram(const void* address, size_t size) override;
+        virtual bool sendDatagram(const void* address, size_t size, bool& drop_remaining_packets) override;
     };
 }

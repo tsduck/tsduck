@@ -161,7 +161,7 @@ namespace ts {
 
         // Implementation of TSDatagramOutputHandlerInterface.
         // The object is its own handler in case of raw UDP output.
-        virtual bool sendDatagram(const void* address, size_t size) override;
+        virtual bool sendDatagram(const void* address, size_t size, bool& drop_remaining_packets) override;
 
         // Copy packets in the internal buffer.
         void bufferPackets(const TSPacket* packet, const TSPacketMetadata* metadata, size_t count);
@@ -170,6 +170,6 @@ namespace ts {
         void serialize(uint8_t* buffer, size_t buffer_size, const TSPacket* packet, const TSPacketMetadata* metadata, size_t count);
 
         // Send contiguous packets in one single datagram.
-        bool sendPackets(const TSPacket* packet, const TSPacketMetadata* metadata, size_t count, const BitRate& bitrate);
+        bool sendPackets(const TSPacket* packet, const TSPacketMetadata* metadata, size_t count, const BitRate& bitrate, bool& drop_remaining_packets);
     };
 }

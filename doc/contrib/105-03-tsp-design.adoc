@@ -30,8 +30,8 @@ image::tsp-class-diagram.png[align="center",alt="tsp class diagram"]
 
 The left side describes the `tsp` framework. One instance of a transport stream
 process is class `TSProcessor`. Each plugin is managed by a thread. Each thread
-is an instance of one of the three subclasses of `PluginExecutor` (which is a
-distant subclass of `Thread`).
+is an instance of one of the three subclasses of `tsp::PluginExecutor` (which
+is an indirect subclass of `Thread`).
 
 All plugins executors are also subclasses of `RingNode` through which they are
 linked into a circular list. The instance of `TSProcessor` contains links to the
@@ -43,6 +43,11 @@ The output and input plugin executors are linked together, closing the circular
 list of plugin executors. This is how packets which are freed from the global
 buffer after output are immediately passed to the next plugin executor (the
 input one) for reuse as input buffers.
+
+The classes in namespace `tsp` are internal to the TSDuck library and not
+accessible to C++ applications. The class `tsp::ControlServer` is a background
+thread which executes the control commands which are sent through the command
+`tspcontrol`.
 
 The right side of the class diagram describes the structure of a plugin. Each
 plugin (in a dedicated shared library or in the libtsduck library) is an

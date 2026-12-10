@@ -80,15 +80,66 @@ The full real name of the author of a source file shall be mentioned in the copy
   add the name of that developer in the copyright line, after other developers names.
 * For small bug fixes or local improvements in a source file, don't alter the copyright line.
 
-Additionally, regardless of the size of their contribution, with or without reference in the
-copyright of a source file, all contributors shall have their full real name in the file
-{repo}blob/master/CONTRIBUTORS.txt[`CONTRIBUTORS.txt`] at the root of the TSDuck source tree.
-Please keep the file sorted by last name.
+Additionally, regardless of the size of their contribution, with or without
+reference in the copyright of a source file, all contributors shall have their
+full real name in the file {repo}blob/master/CONTRIBUTORS.txt[`CONTRIBUTORS.txt`]
+at the root of the TSDuck source tree. Please keep the file sorted by last name.
 
-CAUTION: Most software developers, including the author of TSDuck, are not lawyers and
-sometimes use legal terms such as "license" and "copyright" in an improper way.
-If this is the case in the above paragraphs, please propose a more appropriate
-form in the TSDuck support area (see <<TSDuck-Issues>>).
+CAUTION: Most software developers, including the author of TSDuck, are not
+lawyers and sometimes use legal terms such as "license" and "copyright" in an
+improper way. If this is the case in the above paragraphs, please propose a
+more appropriate form in the TSDuck support area (see <<TSDuck-Issues>>).
+
+[#aiusage]
+=== Usage of AI in contributions
+
+Artificial intelligence is now ubiquitous in software development and code
+analysis. Starting mid-2026, more and more AI-assisted or AI-generated issues
+and code contributions were submitted.
+
+==== AI-assisted bug reports
+
+AI has proven to be quite efficient in the detection of bugs or security
+vulnerabilities. Therefore, bugs which were found with the help of AI tools are
+welcome, **as long as the process was supervised and verified by a human**.
+
+Specifically, automatic reports from AI without proper proof-of-concept, or
+demonstrator, or evidence of human validation, will be rejected without further
+analysis.
+
+==== AI-generated code contributions
+
+The TSDuck source code is huge. It contains more than 500,000 lines of code,
+over more than 1000 classes. Understanding it requires some experience. Because
+the code is heavily modular, small bug fixes or new features can be implemented
+using a local view on a small subset of the code. However, it is perfectly
+reasonable to use AI tools to understand the code structure and locate where a
+bug fix or new feature should be applied.
+
+Similarly, it can be understandable to use AI tools or agents to generate the
+skeleton of a code contribution.
+
+TSDuck is a large generic flexible code base where long-term maintainability is
+a major requirement. Experience has demonstrated that, in such a context,
+AI-generated code is far from ideal. The generated code is almost always
+functionally correct. However, it does not always integrate well with the
+architecture of the project. AI-generated code often creates singularities in
+the architecture. AI implements "just the right thing", as specified by the
+contributor, while the TSDuck philosophy is to create generic mechanisms which
+are usable in a wide variety of use cases.
+
+Therefore, AI-generated code requires human analysis and review to make sure
+that an opportunity for generalization is never missed and, more generally, that
+the general architecture of the code is not broken.
+
+As a consequence, raw AI-generated code contributions without human review will
+be rejected without analysis.
+
+More generally, open source development is a collaborative activity where human
+interactions are essential for the motivation of the community of
+developers. The day where all contributions will be cold-blooded AI-generated
+code and texts, the development of open source projects such as TSDuck will
+likely stop.
 
 [#contributor]
 === Contributor workflow

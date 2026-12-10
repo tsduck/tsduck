@@ -174,7 +174,7 @@ bool ts::RISTOutputPlugin::send(const TSPacket* packets, const TSPacketMetadata*
 // Implementation of TSDatagramOutputHandlerInterface: send one datagram.
 //----------------------------------------------------------------------------
 
-bool ts::RISTOutputPlugin::sendDatagram(const void* address, size_t size)
+bool ts::RISTOutputPlugin::sendDatagram(const void* address, size_t size, bool& drop_remaining_packets)
 {
     // Build a RIST data block describing the data to send.
     ::rist_data_block dblock;
