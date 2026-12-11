@@ -86,7 +86,7 @@ if (-not $NoInstall) {
 
     # Install new version in silent mode.
     Write-Output "Executing $DtapiSetup"
-    Start-Process -FilePath $DtapiSetup -ArgumentList @("/S", "/v/qn") -Wait
+    Start-Process -FilePath $DtapiSetup -ArgumentList @('/S', '/v"/qn ADDLOCAL=ALL REMOVE=FeatureDtBb2Driver,FeatureDtPcieDriver,FeatureDtaDriver,FeatureDtapiNet,FeatureDtuDriver"') -Wait
 }
 
 Exit-Script
