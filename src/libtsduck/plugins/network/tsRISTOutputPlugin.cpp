@@ -38,7 +38,7 @@ bool ts::RISTOutputPlugin::getOptions() NORIST_ERROR
 bool ts::RISTOutputPlugin::start() NORIST_ERROR
 bool ts::RISTOutputPlugin::stop() NORIST_ERROR
 bool ts::RISTOutputPlugin::send(const TSPacket*, const TSPacketMetadata*, size_t) NORIST_ERROR
-bool ts::RISTOutputPlugin::sendDatagram(const void*, size_t) NORIST_ERROR
+bool ts::RISTOutputPlugin::sendDatagram(const void*, size_t, bool&) NORIST_ERROR
 
 #else
 

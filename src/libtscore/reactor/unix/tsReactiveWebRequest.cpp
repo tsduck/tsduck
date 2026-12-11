@@ -51,6 +51,7 @@ TS_REGISTER_FEATURE(u"http", u"Web library", SUPPORT, ts::ReactiveWebRequest::Ge
 #define TS_NO_CURL_MESSAGE u"This version of TSDuck was compiled without Web support"
 #define TS_NOT_IMPLEMENTED { report().error(TS_NO_CURL_MESSAGE); return false; }
 
+class ts::ReactiveWebRequest::Guts {};
 ts::ReactiveWebRequest::ReactiveWebRequest(Reactor& reactor) : ReactiveBase(reactor) {}
 ts::ReactiveWebRequest::~ReactiveWebRequest() {}
 bool ts::ReactiveWebRequest::start(ReactiveWebHandlerInterface*, const UString&, size_t, const ObjectPtr&) TS_NOT_IMPLEMENTED
