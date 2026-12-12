@@ -87,7 +87,7 @@ if (-not $NoInstall) {
 
     # Install new version in silent mode.
     Write-Output "Executing $DtapiSetup"
-    $LogFile = (Join-Path (Get-ShortPath $Destination) ((Get-Item ($MyInvocation.MyCommand)).BaseName + ".log"))
+    $LogFile = (Join-Path (Get-ShortPath $Destination) ((Get-Item $PSCommandPath).BaseName + ".log"))
     $Options = '/v"/qn'
     if ($NoDrivers) {
         $Options += ' ADDLOCAL=ALL REMOVE=FeatureDtBb2Driver,FeatureDtPcieDriver,FeatureDtaDriver,FeatureDtapiNet,FeatureDtuDriver'
