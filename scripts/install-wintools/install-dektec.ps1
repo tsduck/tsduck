@@ -10,6 +10,7 @@
 
 [CmdletBinding(SupportsShouldProcess=$true)]
 param(
+    [switch]$NoDrivers = $false,
     [string]$Destination = "",
     [switch]$ForceDownload = $false,
     [switch]$GitHubActions = $false,
@@ -86,7 +87,14 @@ if (-not $NoInstall) {
 
     # Install new version in silent mode.
     Write-Output "Executing $DtapiSetup"
-    Start-Process -FilePath $DtapiSetup -ArgumentList @('/S', '/v"/qn ADDLOCAL=ALL REMOVE=FeatureDtBb2Driver,FeatureDtPcieDriver,FeatureDtaDriver,FeatureDtapiNet,FeatureDtuDriver"') -Wait
+    $LogFile = (Join-Path (Get-ShortPath $Destination) ((Get-Item ($MyInvocation.MyCommand)).BaseName + ".log"))
+    $Options = '/v"/qn'
+    if ($NoDrivers) {
+        $Options += ' ADDLOCAL=ALL REMOVE=FeatureDtBb2Driver,FeatureDtPcieDriver,FeatureDtaDriver,FeatureDtapiNet,FeatureDtuDriver'
+    }
+    $Options += " /l*v $LogFile"
+    $Options += '"'
+    Start-Process -FilePath $DtapiSetup -ArgumentList @('/S', $Options) -Wait
 }
 
 Exit-Script

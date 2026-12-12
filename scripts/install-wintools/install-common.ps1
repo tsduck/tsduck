@@ -145,6 +145,21 @@ function Get-VersionValue([string]$str)
     }
 }
 
+# Get the short path of a file or directory.
+function Get-ShortPath([string]$path)
+{
+    if (Test-Path $path -PathType Container) {
+        $fso = New-Object -ComObject Scripting.FileSystemObject
+        return $fso.GetFolder($path).ShortPath
+    }
+    elseif (Test-Path $path -PathType Leaf) {
+        $fso = New-Object -ComObject Scripting.FileSystemObject
+        return $fso.GetFile($path).ShortPath
+    }
+    else {
+        return $null
+    }
+}
 
 # Install a Windows Capability.
 function Install-Windows-Capability([string]$Name)
