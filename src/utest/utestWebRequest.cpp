@@ -77,7 +77,7 @@ void WebRequestTest::afterTest()
 ts::Report& WebRequestTest::report()
 {
     if (Debug::On()) {
-        CERR.setMaxSeverity(ts::Severity::Debug);
+        CERR.raiseMaxSeverity(ts::Severity::Debug);
         return CERR;
     }
     else {
@@ -90,7 +90,7 @@ ts::Report& WebRequestTest::report()
 // Test one URL.
 //----------------------------------------------------------------------------
 
-void WebRequestTest::testURL(const ts::UString& url, bool expectRedirection, bool expectSSL, bool expectTextContent, bool expectInvariant)
+void WebRequestTest::testURL(const ts::UString& url, bool expect_redirection, bool expect_ssl, bool expect_text_content, bool expect_invariant)
 {
     ts::WebRequest request(&report());
 
@@ -109,16 +109,16 @@ void WebRequestTest::testURL(const ts::UString& url, bool expectRedirection, boo
     TSUNIT_ASSERT(!data->empty());
     TSUNIT_EQUAL(url, request.status().originalURL());
     TSUNIT_ASSERT(!request.status().finalURL().empty());
-    if (expectRedirection) {
+    if (expect_redirection) {
         TSUNIT_ASSERT(request.status().finalURL() != request.status().originalURL());
     }
-    if (expectSSL) {
+    if (expect_ssl) {
         TSUNIT_ASSERT(request.status().finalURL().starts_with(u"https:"));
     }
 
     Debug() << "WebRequestTest::testURL: Test text download" << std::endl;
 
-    if (expectTextContent) {
+    if (expect_text_content) {
         ts::UString text;
         TSUNIT_ASSERT(request.downloadTextContent(url, text));
 
@@ -129,10 +129,10 @@ void WebRequestTest::testURL(const ts::UString& url, bool expectRedirection, boo
         TSUNIT_ASSERT(!text.empty());
         TSUNIT_EQUAL(url, request.status().originalURL());
         TSUNIT_ASSERT(!request.status().finalURL().empty());
-        if (expectRedirection) {
+        if (expect_redirection) {
             TSUNIT_ASSERT(request.status().finalURL() != request.status().originalURL());
         }
-        if (expectSSL) {
+        if (expect_ssl) {
             TSUNIT_ASSERT(request.status().finalURL().starts_with(u"https:"));
         }
     }
@@ -144,10 +144,10 @@ void WebRequestTest::testURL(const ts::UString& url, bool expectRedirection, boo
     TSUNIT_ASSERT(fs::exists(_temp_file_name));
     TSUNIT_EQUAL(url, request.status().originalURL());
     TSUNIT_ASSERT(!request.status().finalURL().empty());
-    if (expectRedirection) {
+    if (expect_redirection) {
         TSUNIT_ASSERT(request.status().finalURL() != request.status().originalURL());
     }
-    if (expectSSL) {
+    if (expect_ssl) {
         TSUNIT_ASSERT(request.status().finalURL().starts_with(u"https:"));
     }
 
@@ -156,7 +156,7 @@ void WebRequestTest::testURL(const ts::UString& url, bool expectRedirection, boo
     TSUNIT_ASSERT(fileContent.loadFromFile(_temp_file_name, 10000000, &report()));
     Debug() << "WebRequestTest::testURL: downloaded file size: " << fileContent.size() << std::endl;
     TSUNIT_ASSERT(!fileContent.empty());
-    if (expectInvariant) {
+    if (expect_invariant) {
         TSUNIT_ASSERT(fileContent == *data);
     }
 }
@@ -169,28 +169,28 @@ void WebRequestTest::testURL(const ts::UString& url, bool expectRedirection, boo
 TSUNIT_DEFINE_TEST(GitHub)
 {
     testURL(u"http://www.github.com/",
-            true,     // expectRedirection
-            true,     // expectSSL
-            true,     // expectTextContent
-            false);   // expectInvariant
+            true,     // expect_redirection
+            true,     // expect_ssl
+            true,     // expect_text_content
+            false);   // expect_invariant
 }
 
 TSUNIT_DEFINE_TEST(Google)
 {
     testURL(u"http://www.google.com/",
-            false,    // expectRedirection
-            false,    // expectSSL
-            true,     // expectTextContent
-            false);   // expectInvariant
+            false,    // expect_redirection
+            false,    // expect_ssl
+            true,     // expect_text_content
+            false);   // expect_invariant
 }
 
 TSUNIT_DEFINE_TEST(ReadMeFile)
 {
     testURL(u"https://raw.githubusercontent.com/tsduck/tsduck/master/README.md",
-            false,    // expectRedirection
-            true,     // expectSSL
-            true,     // expectTextContent
-            true);    // expectInvariant
+            false,    // expect_redirection
+            true,     // expect_ssl
+            true,     // expect_text_content
+            true);    // expect_invariant
 }
 
 TSUNIT_DEFINE_TEST(NoRedirection)

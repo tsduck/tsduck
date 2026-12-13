@@ -338,7 +338,7 @@ ts::EventId ts::Reactor::newEvent(ReactorHandlerInterface* handler)
 bool ts::Reactor::signalEvent(EventId id)
 {
     // Important: this method can be invoked from any thread.
-    return checkOpen(false) && id.isValid() && _guts->signalEvent(id);
+    return _is_open && id.isValid() && _guts->signalEvent(id);
 }
 
 bool ts::Reactor::deleteEvent(EventId id, bool silent)

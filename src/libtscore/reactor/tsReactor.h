@@ -496,7 +496,7 @@ namespace ts {
         // Reactor private members.
         std::unique_ptr<GutsBase> _guts {};
         bool                      _active_trace = _default_active_trace;
-        bool                      _is_open = false;
+        std::atomic_bool          _is_open = false;
         bool                      _exit_requested = false;  // Exit event loop when possible.
         bool                      _exit_success = true;     // Exit status for event loop.
         int                       _exit_counter = 0;        // Reference counter for addExitReference() / freeExitReference().

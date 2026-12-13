@@ -110,7 +110,8 @@ namespace ts {
 
         //!
         //! Abort a transfer in progress.
-        //! Can be called from another thread.
+        //! Can be called from another thread than the "main thread" which calls to WebRequest. In that case,
+        //! if that "main thread" was performing a transfer, that transfer terminates with an error.
         //!
         void abort();
 

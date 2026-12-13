@@ -105,7 +105,7 @@ bool ts::WebRequest::isOpen() const
 bool ts::WebRequest::open(const UString& url, size_t buffer_size)
 {
     // Abort previous transfer, if any.
-    abort();
+    close();
 
     // Initialize the internal guts. Don't reset out_file.
     _guts->open_called = false;
@@ -131,7 +131,7 @@ bool ts::WebRequest::open(const UString& url, size_t buffer_size)
     // Report the open status.
     const bool status = SysSuccess(_guts->open_status);
     if (!status) {
-        abort();
+        close();
         SetLastSysErrorCode(_guts->open_status);
     }
     return status;
@@ -241,18 +241,6 @@ bool ts::WebRequest::receive(void* buffer, size_t max_size, size_t& ret_size)
 
 bool ts::WebRequest::close()
 {
-    // Wait for completion of all I/O.
-    abort();
-    return true;
-}
-
-
-//----------------------------------------------------------------------------
-// Abort a transfer in progress.
-//----------------------------------------------------------------------------
-
-void ts::WebRequest::abort()
-{
     if (_guts->reactor.isOpen()) {
         // Abort all I/O.
         _guts->reactive.abort(true);
@@ -263,6 +251,18 @@ void ts::WebRequest::abort()
         // Close the reactor.
         _guts->reactor.close(true);
     }
+    return true;
+}
+
+
+//----------------------------------------------------------------------------
+// Abort a transfer in progress.
+//----------------------------------------------------------------------------
+
+void ts::WebRequest::abort()
+{
+    // Can be called from another thread, just abort the I/O.
+    _guts->reactive.abort(true);
 }
 
 
@@ -273,7 +273,7 @@ void ts::WebRequest::abort()
 bool ts::WebRequest::downloadBinaryContent(const UString& url, ByteBlockPtr& data, size_t chunk_size)
 {
     // Abort current transfer, if any.
-    abort();
+    close();
     data.reset();
 
     // Transfer initialization.
@@ -331,7 +331,7 @@ bool ts::WebRequest::downloadTextContent(const UString& url, UString& text, size
 bool ts::WebRequest::downloadFile(const UString& url, const fs::path& file_name, size_t chunk_size)
 {
     // Abort current transfer, if any.
-    abort();
+    close();
 
     // Create the output file.
     _guts->out_file.open(file_name, std::ios::out | std::ios::binary);
