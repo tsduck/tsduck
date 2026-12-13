@@ -73,6 +73,17 @@ namespace ts {
         virtual bool stop();
 
         //!
+        //! Abort any blocking operation currently in progress.
+        //! This method is typically invoked from another thread when the plugin is waiting for
+        //! some input or output. When this method is invoked, the plugin shall abort the current
+        //! blocking operation and place the plugin in some "error" or "end of input" state. The
+        //! only acceptable operation after an abort() is stop().
+        //! @return True when the operation was properly handled. False in case of fatal error
+        //! during abort or if not supported by the plugin.
+        //!
+        virtual bool abort();
+
+        //!
         //! Get the plugin bitrate.
         //!
         //! The main application may invoke getBitrate() at any time.

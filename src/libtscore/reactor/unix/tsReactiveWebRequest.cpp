@@ -177,10 +177,10 @@ public:
 private:
     ReactiveWebRequest& _request;                       // Reference to parent instance.
     EventId             _event {};                      // Some event occurred, maybe call a handler.
+    std::atomic_bool    _aborted = false;               // The transfer is aborted by the user.
     bool                _push_transfer = false;         // Continue transfer in a reactor callback.
     bool                _open_done = false;             // Open URL is complete.
     bool                _open_called = false;           // Open handler was called.
-    bool                _aborted = false;               // The transfer is aborted by the user.
     bool                _completed = false;             // The transfer is complete.
     int                 _completion_code = SYS_SUCCESS; // Error code of open operation.
     HandlerType*        _handler = nullptr;             // Application-defined handler.

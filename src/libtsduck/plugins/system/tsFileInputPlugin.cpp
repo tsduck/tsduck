@@ -42,7 +42,7 @@ bool ts::FileInputPlugin::stop()
     return _file.close();
 }
 
-bool ts::FileInputPlugin::abortInput()
+bool ts::FileInputPlugin::abort()
 {
     _file.abort();
     return true;

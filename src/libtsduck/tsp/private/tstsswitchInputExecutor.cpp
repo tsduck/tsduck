@@ -84,7 +84,7 @@ void ts::tsswitch::InputExecutor::stopInput()
 
 bool ts::tsswitch::InputExecutor::abortInput()
 {
-    return _input != nullptr && _input->abortInput();
+    return _input != nullptr && _input->abort();
 }
 
 

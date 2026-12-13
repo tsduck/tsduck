@@ -58,7 +58,7 @@ namespace ts::tsswitch {
 
         //!
         //! Abort the input operation currently in progress in the plugin.
-        //! This is a relay to InputPlugin::abortInput().
+        //! This is a relay to InputPlugin::abort().
         //! @return True when the operation was properly handled. False in case
         //! of fatal error or if not supported by the plugin.
         //!

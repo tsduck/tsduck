@@ -66,7 +66,7 @@ bool ts::IPInputPlugin::stop()
 // Input abort method
 //----------------------------------------------------------------------------
 
-bool ts::IPInputPlugin::abortInput()
+bool ts::IPInputPlugin::abort()
 {
     debug(u"aborting IP input");
     if (_sock.isOpen()) {

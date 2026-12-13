@@ -29,6 +29,7 @@ namespace ts {
         virtual bool getOptions() override;
         virtual bool start() override;
         virtual bool stop() override;
+        virtual bool abort() override;
         virtual bool send(const TSPacket*, const TSPacketMetadata*, size_t) override;
 
     private:
@@ -52,5 +53,8 @@ namespace ts {
 
         // Send a response header.
         bool sendResponseHeader(const std::string& line);
+
+        // Close/abort common code.
+        bool terminate(bool silent);
     };
 }

@@ -62,7 +62,6 @@ namespace ts::tsp {
         bool initAllBuffers(PacketBuffer* buffer, PacketMetadataBuffer* metadata);
 
         // Overridden methods.
-        virtual void setAbort() override;
         virtual size_t pluginIndex() const override;
 
     private:

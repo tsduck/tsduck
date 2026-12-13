@@ -51,7 +51,7 @@ bool ts::AbstractHTTPInputPlugin::setReceiveTimeout(cn::milliseconds timeout)
 // Abort the input operation currently in progress.
 //----------------------------------------------------------------------------
 
-bool ts::AbstractHTTPInputPlugin::abortInput()
+bool ts::AbstractHTTPInputPlugin::abort()
 {
     _request.abort();
     return true;

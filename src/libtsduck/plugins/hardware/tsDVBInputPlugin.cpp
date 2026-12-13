@@ -70,7 +70,7 @@ bool ts::DVBInputPlugin::setReceiveTimeout(cn::milliseconds timeout)
 // Abort input method
 //----------------------------------------------------------------------------
 
-bool ts::DVBInputPlugin::abortInput()
+bool ts::DVBInputPlugin::abort()
 {
     _tuner.abort(true);
     return true;

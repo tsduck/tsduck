@@ -55,20 +55,6 @@ namespace ts {
         //!
         virtual bool setReceiveTimeout(cn::milliseconds timeout);
 
-        //!
-        //! Abort the input operation currently in progress.
-        //!
-        //! This method is typically invoked from another thread when the input
-        //! plugin is waiting for input. When this method is invoked, the plugin
-        //! shall abort the current input and place the input plugin in some
-        //! "error" or "end of input" state. The only acceptable operation
-        //! after an abortInput() is a stop().
-        //!
-        //! @return True when the operation was properly handled. False in case
-        //! of fatal error or if not supported by the plugin.
-        //!
-        virtual bool abortInput();
-
         // Implementation of inherited interface.
         virtual PluginType type() const override;
 

@@ -58,6 +58,11 @@ bool ts::Plugin::stop()
     return true;
 }
 
+bool ts::Plugin::abort()
+{
+    return false;
+}
+
 ts::BitRate ts::Plugin::getBitrate()
 {
     return 0;

@@ -28,11 +28,6 @@ bool ts::InputPlugin::setReceiveTimeout(cn::milliseconds timeout)
     return false;
 }
 
-bool ts::InputPlugin::abortInput()
-{
-    return false;
-}
-
 ts::PluginType ts::InputPlugin::type() const
 {
     return PluginType::INPUT;

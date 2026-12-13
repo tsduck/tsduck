@@ -28,7 +28,7 @@ namespace ts {
         virtual bool getOptions() override;
         virtual bool start() override;
         virtual bool stop() override;
-        virtual bool abortInput() override;
+        virtual bool abort() override;
 
     protected:
         // Implementation of AbstractDatagramInputPlugin.

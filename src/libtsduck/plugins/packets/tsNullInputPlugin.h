@@ -27,7 +27,7 @@ namespace ts {
         virtual bool getOptions() override;
         virtual bool start() override;
         virtual size_t receive(TSPacket*, TSPacketMetadata*, size_t) override;
-        virtual bool abortInput() override;
+        virtual bool abort() override;
         virtual bool setReceiveTimeout(cn::milliseconds timeout) override;
 
     private:

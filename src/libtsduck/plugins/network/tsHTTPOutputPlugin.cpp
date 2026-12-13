@@ -8,7 +8,6 @@
 
 #include "tsHTTPOutputPlugin.h"
 #include "tsPluginRepository.h"
-#include "tsLibTSCoreVersion.h"
 
 TS_REGISTER_OUTPUT_PLUGIN(u"http", ts::HTTPOutputPlugin);
 
@@ -77,7 +76,7 @@ bool ts::HTTPOutputPlugin::getOptions()
 
 bool ts::HTTPOutputPlugin::start()
 {
-    if (!_server.open(IP::Any)) {
+    if (!_server.open(_server_address.hasAddress() ? _server_address.generation() : IP::Any)) {
         return false;
     }
     if (!_server.reusePort(_reuse_port) ||
@@ -93,19 +92,29 @@ bool ts::HTTPOutputPlugin::start()
 
 
 //----------------------------------------------------------------------------
-// Stop method.
+// Stop and abort methods.
 //----------------------------------------------------------------------------
+
+bool ts::HTTPOutputPlugin::terminate(bool silent)
+{
+    if (_client.isConnected()) {
+        _client.disconnect(silent);
+    }
+    if (_client.isOpen()) {
+        _client.close(silent);
+    }
+    _server.close(silent);
+    return true;
+}
+
+bool ts::HTTPOutputPlugin::abort()
+{
+    return terminate(true);
+}
 
 bool ts::HTTPOutputPlugin::stop()
 {
-    if (_client.isConnected()) {
-        _client.disconnect();
-    }
-    if (_client.isOpen()) {
-        _client.close();
-    }
-    _server.close();
-    return true;
+    return terminate(false);
 }
 
 
@@ -116,9 +125,11 @@ bool ts::HTTPOutputPlugin::stop()
 bool ts::HTTPOutputPlugin::send(const TSPacket* buffer, const TSPacketMetadata* pkt_data, size_t packet_count)
 {
     // Loop over multiple clients if necessary.
-    for (;;) {
+    while (!tsp->aborting()) {
+
         // Establish one client connection, if none is connected.
         while (!_client.isConnected()) {
+
             // Wait for a new incoming client.
             IPSocketAddress client_address;
             debug(u"waiting for incoming client connection");
@@ -135,8 +146,8 @@ bool ts::HTTPOutputPlugin::send(const TSPacket* buffer, const TSPacketMetadata* 
             }
 
             // Session initialization error, close the connection.
-            _client.disconnect();
-            _client.close();
+            _client.disconnect(tsp->aborting());
+            _client.close(tsp->aborting());
             if (!_multiple_clients) {
                 return false;
             }
@@ -148,12 +159,13 @@ bool ts::HTTPOutputPlugin::send(const TSPacket* buffer, const TSPacketMetadata* 
         }
 
         // Send error, close the connection.
-        _client.disconnect();
-        _client.close();
+        _client.disconnect(tsp->aborting());
+        _client.close(tsp->aborting());
         if (!_multiple_clients) {
             return false;
         }
     }
+    return false;
 }
 
 

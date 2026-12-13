@@ -30,7 +30,7 @@ namespace ts {
         // If overridden by subclass, superclass must be explicitly invoked.
         virtual bool getOptions() override;
         virtual bool start() override;
-        virtual bool abortInput() override;
+        virtual bool abort() override;
         virtual bool stop() override;
         virtual size_t receive(TSPacket*, TSPacketMetadata*, size_t) override;
         virtual bool setReceiveTimeout(cn::milliseconds timeout) override;

@@ -66,9 +66,18 @@ void ts::tsp::PluginExecutor::signalPluginEvent(uint32_t event_code, Object* plu
 
 void ts::tsp::PluginExecutor::setAbort()
 {
-    std::lock_guard<std::recursive_mutex> lock(_core->globalMutex());
-    _tsp_aborting = true;
-    ringPrevious<PluginExecutor>()->_to_do.notify_one();
+    // Mark the plugin as aborted and notify previous plugin to propagate abort backward.
+    {
+        std::lock_guard<std::recursive_mutex> lock(_core->globalMutex());
+        _tsp_aborting = true;
+        ringPrevious<PluginExecutor>()->_to_do.notify_one();
+    }
+
+    // Abort current operation if blocked on something.
+    const auto pl = plugin();
+    if (pl != nullptr) {
+        pl->abort();
+    }
 }
 
 

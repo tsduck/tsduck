@@ -86,7 +86,7 @@ bool ts::SRTInputPlugin::stop()
 // Input abort method
 //----------------------------------------------------------------------------
 
-bool ts::SRTInputPlugin::abortInput()
+bool ts::SRTInputPlugin::abort()
 {
     _sock.close();
     return true;

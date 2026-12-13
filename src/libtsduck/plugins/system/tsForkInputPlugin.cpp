@@ -66,7 +66,7 @@ bool ts::ForkInputPlugin::stop()
     return _pipe.close();
 }
 
-bool ts::ForkInputPlugin::abortInput()
+bool ts::ForkInputPlugin::abort()
 {
     debug(u"aborting input, is open: %s, is broken: %s", _pipe.isOpen(), _pipe.isBroken());
     _pipe.abortPipeReadWrite();

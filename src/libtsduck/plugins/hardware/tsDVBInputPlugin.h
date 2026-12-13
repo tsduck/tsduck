@@ -37,7 +37,7 @@ namespace ts {
         virtual BitRateConfidence getBitrateConfidence() override;
         virtual size_t receive(TSPacket*, TSPacketMetadata*, size_t) override;
         virtual bool setReceiveTimeout(cn::milliseconds timeout) override;
-        virtual bool abortInput() override;
+        virtual bool abort() override;
 
         // Larger stack size than default
         virtual size_t stackUsage() const override {return 512 * 1024;} // 512 kB

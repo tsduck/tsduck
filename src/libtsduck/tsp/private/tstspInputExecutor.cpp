@@ -138,22 +138,6 @@ void ts::tsp::InputExecutor::getBitrate(BitRate& bitrate, BitRateConfidence& con
 
 
 //----------------------------------------------------------------------------
-// This method sets the current processor in an abort state.
-//----------------------------------------------------------------------------
-
-void ts::tsp::InputExecutor::setAbort()
-{
-    // Call the superclass to place the executor in an abort state.
-    PluginExecutor::setAbort();
-
-    // Abort current input operation if still blocked.
-    if (_input != nullptr) {
-        _input->abortInput();
-    }
-}
-
-
-//----------------------------------------------------------------------------
 // Implementation of TSP: return the packet index in the chain.
 //----------------------------------------------------------------------------
 
@@ -171,7 +155,7 @@ size_t ts::tsp::InputExecutor::pluginIndex() const
 void ts::tsp::InputExecutor::handleWatchDogTimeout(WatchDog& watchdog)
 {
     debug(u"receive timeout, aborting");
-    if (_input != nullptr && !_input->abortInput()) {
+    if (_input != nullptr && !_input->abort()) {
         warning(u"failed to abort input on receive timeout, maybe not supported by this plugin");
     }
 }

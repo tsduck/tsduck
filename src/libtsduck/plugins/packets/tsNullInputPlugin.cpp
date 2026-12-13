@@ -66,7 +66,7 @@ bool ts::NullInputPlugin::setReceiveTimeout(cn::milliseconds timeout)
     return true;
 }
 
-bool ts::NullInputPlugin::abortInput()
+bool ts::NullInputPlugin::abort()
 {
     return true;
 }

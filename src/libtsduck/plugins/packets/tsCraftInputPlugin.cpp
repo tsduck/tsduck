@@ -281,7 +281,7 @@ bool ts::CraftInputPlugin::setReceiveTimeout(cn::milliseconds timeout)
     return true;
 }
 
-bool ts::CraftInputPlugin::abortInput()
+bool ts::CraftInputPlugin::abort()
 {
     return true;
 }

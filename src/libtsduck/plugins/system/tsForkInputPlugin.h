@@ -31,7 +31,7 @@ namespace ts {
         virtual bool start() override;
         virtual bool stop() override;
         virtual size_t receive(TSPacket*, TSPacketMetadata*, size_t) override;
-        virtual bool abortInput() override;
+        virtual bool abort() override;
 
     private:
         UString        _command {};       // The command to run.
