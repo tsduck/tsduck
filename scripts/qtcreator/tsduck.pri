@@ -67,15 +67,11 @@ linux|mac|mingw {
     QMAKE_CXXFLAGS += -fno-strict-aliasing -fstack-protector-all
 }
 linux|mingw {
-    # GCC options. Some of them depend on the compiler version.
-    GCC_VERSION = $$system($$QMAKE_CXX " -dumpversion")
-    GCC_FIELDS = $$split(GCC_VERSION, ".")
-    GCC_MAJOR = $$member(GCC_FIELDS, 0)
     QMAKE_CXXFLAGS_WARN_ON += -Wundef -Wcast-align -Wstrict-null-sentinel -Wformat-security \
         -Wswitch-default -Wuninitialized -Wno-unused-parameter -Wfloat-equal -Wpointer-arith \
         -Wsign-promo -Woverloaded-virtual -Wctor-dtor-privacy -Wnon-virtual-dtor \
-        -Woverloaded-virtual -Wsuggest-override -Wzero-as-null-pointer-constant -Wformat-nonliteral
-    greaterThan(GCC_MAJOR, 4): QMAKE_CXXFLAGS_WARN_ON += -Wpedantic -Weffc++ -Wshadow
+        -Woverloaded-virtual -Wsuggest-override -Wzero-as-null-pointer-constant -Wformat-nonliteral \
+        -Wpedantic -Weffc++ -Wshadow
 }
 linux {
     QMAKE_CXXFLAGS += -I/usr/include/PCSC

@@ -183,10 +183,8 @@ namespace {
     class ReportTSP: public ts::TSP
     {
         TS_NOBUILD_NOCOPY(ReportTSP);
-    private:
-        ts::TSProcessorCommonArgs _args {};
     public:
-        ReportTSP(ts::PluginType type, Report& report) : ts::TSP(std::make_shared<ts::tsp::Core>(_args, report), ts::UString(), type) {}
+        ReportTSP(const ts::TSProcessorCommonArgs& args, ts::PluginType type, Report& report) : ts::TSP(std::make_shared<ts::tsp::Core>(args, report), ts::UString(), type) {}
         virtual ts::UString pluginName() const override { return ts::UString(); }
         virtual ts::Plugin* plugin() const override { return nullptr; }
         virtual size_t pluginIndex() const override { return 0; }
@@ -256,7 +254,8 @@ ts::UString ts::PluginRepository::listPlugins(bool loadAll, Report& report, int 
     }
 
     // List capabilities: activate each plugin using a minimal implementation of TSP.
-    ReportTSP input_tsp(PluginType::INPUT, report);
+    TSProcessorCommonArgs tsp_args;
+    ReportTSP input_tsp(tsp_args, PluginType::INPUT, report);
     if ((flags & LIST_INPUT) != 0) {
         if ((flags & (LIST_COMPACT | LIST_NAMES)) == 0) {
             out += u"\nList of tsp input plugins:\n\n";
@@ -268,7 +267,7 @@ ts::UString ts::PluginRepository::listPlugins(bool loadAll, Report& report, int 
         }
     }
 
-    ReportTSP output_tsp(PluginType::OUTPUT, report);
+    ReportTSP output_tsp(tsp_args, PluginType::OUTPUT, report);
     if ((flags & LIST_OUTPUT) != 0) {
         if ((flags & (LIST_COMPACT | LIST_NAMES)) == 0) {
             out += u"\nList of tsp output plugins:\n\n";
@@ -280,7 +279,7 @@ ts::UString ts::PluginRepository::listPlugins(bool loadAll, Report& report, int 
         }
     }
 
-    ReportTSP proc_tsp(PluginType::PROCESSOR, report);
+    ReportTSP proc_tsp(tsp_args, PluginType::PROCESSOR, report);
     if ((flags & LIST_PACKET) != 0) {
         if ((flags & (LIST_COMPACT | LIST_NAMES)) == 0) {
             out += u"\nList of tsp packet processor plugins:\n\n";
