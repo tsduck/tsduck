@@ -62,7 +62,7 @@ ifeq ($(INSTALLER_TARBALL),)
 endif
 
 install-installer:
-	$(SUDO) rpm -Uvh $(INSTALLERS)
+	$(SUDO) rpm -Uvh --nosignature $(INSTALLERS)
 
 installer-tarball:
 	$(TAR) -czf $(INSTALLER_TARBALL) -C $(INSTALLERDIR) $(notdir $(INSTALLERS))

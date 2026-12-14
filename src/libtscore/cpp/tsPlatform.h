@@ -905,6 +905,12 @@ TS_MSC_NOWARNING(5045)  // Compiler will insert Spectre mitigation for memory lo
     #define TS_UNALIGNED
 #elif defined(TS_MSC)
     #define TS_UNALIGNED __unaligned
+#elif defined(TS_ARM64) && defined(TS_GCC_ONLY) && TS_GCC_VERSION < 170000
+    // With GCC 14 and 15 (and maybe 16), on Arm64, there is sometimes a compiler internal error when
+    // using unaligned integer types. The compiler crashes. We are not sure when or if the error is fixed.
+    // Because Arm64 allows any unaligned memory access, we simple ignore unalignment attribute before GCC 17.
+    // We will need to check if GCC 17 definitely fix the problem.
+    #define TS_UNALIGNED
 #elif defined(TS_LLVM) || defined(TS_GCC)
     #define TS_UNALIGNED __attribute__((aligned(1), may_alias))
 #else

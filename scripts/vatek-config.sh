@@ -29,16 +29,6 @@ VATEK_BUILD="$VATEK_ROOT/build"
 VATEK_INSTALL="$VATEK_ROOT/install"
 SYSTEM=$(uname -s)
 
-# GitHub authentication for curl.
-curl-auth()
-{
-    if [[ -n "$GITHUB_TOKEN" ]]; then
-        curl -sL --header "authorization: Bearer $GITHUB_TOKEN" "$@"
-    else
-        curl -sL "$@"
-    fi
-}
-
 # Check if Vatek is supported on the current system.
 vatek-support()
 {
@@ -52,26 +42,46 @@ vatek-support()
     esac
 }
 
- # Get Vatek API source tarball URL for the latest release.
+# Get a release URL in the latest version.
+try-release-url()
+{
+    local tag="$1"
+    local pattern="$2"
+    local token="$3"
+    local api="https://api.github.com/repos/VisionAdvanceTechnologyInc/vatek_sdk_2/releases/latest"
+    if [[ -n $token ]]; then
+        curl -sL --header "authorization: Bearer $token" "$api"
+    else
+        curl -sL "$api"
+    fi |
+        grep "\"$tag\" *: *\".*$pattern.*\"" |
+        sed 's/.*"'"$tag"'"[ :"]*\([^"]*\)".*/\1/' |
+        head -1
+}
+
+get-release-url()
+{
+    local tag="$1"
+    local pattern="$2"
+    local url=
+    # Try authenticated access if a token is available.
+    [[ -n $GITHUB_TOKEN ]] && url=$(try-release-url "$tag" "$pattern" "$GITHUB_TOKEN")
+    # Fallback to unauthenticated access.
+    [[ -z $url ]] && url=$(try-release-url "$tag" "$pattern")
+    [[ -z $url ]] && error "cannot find release $tag"
+    echo "$url"
+}
+
+# Get Vatek API source tarball URL for the latest release.
 get-src-url()
 {
-    # Use the GitHub REST API to get the source tarball of the latest release of the Vatek API.
-    curl-auth https://api.github.com/repos/VisionAdvanceTechnologyInc/vatek_sdk_2/releases/latest |
-        grep '"tarball_url"' |
-        sed 's/.*"tarball_url"[ :"]*\([^"]*\)".*/\1/' |
-        head -1
+    get-release-url tarball_url
 }
 
 # Get Vatek API binary tarball URL for the latest release on Linux.
 get-bin-url()
 {
-    # Use the GitHub REST API to get the URL if an asset named VATek-Linux-x86_64.*\.tgz in the latest release of the Vatek API.
-    if [[ $SYSTEM == Linux ]]; then
-        curl-auth https://api.github.com/repos/VisionAdvanceTechnologyInc/vatek_sdk_2/releases/latest |
-            grep '"browser_download_url" *:.*/VATek-Linux-x86_64.*\.tgz"' |
-            sed 's/.*"browser_download_url"[ :"]*\([^"]*\)".*/\1/' |
-            head -1
-    fi
+    get-release-url browser_download_url '/VATek-Linux-x86_64.*tgz'
 }
 
 # Check if the Vatek API binary tarball can be used on this platform or must be rebuilt.
