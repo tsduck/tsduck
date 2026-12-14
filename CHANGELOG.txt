@@ -2,7 +2,7 @@ TSDUCK CHANGE LOG AND RELEASE NOTES
 
 -------------------------------------------------------------------------------
 
-VERSION 3.46-4999 (December 2026)
+VERSION 3.46-5000 (December 2026)
 
 [INC] Incompatibilities with previous versions:
 

@@ -68,9 +68,9 @@ namespace ts {
 
         // The ForkPipe is dynamically allocated to avoid reusing the same object when the command is restarted.
         // The intended type is std::atomic<std::shared_ptr<TSForkPipe>>. This is allowed by C++20. However, the
-        // libc++ which ships with Apple clang version 21.0.0 does not support this feature. In that case, and
-        // until we identify which version supports this, we omit the atomic property on macOS.
-#if defined(TS_MAC)
+        // libc++ which ships with Apple and FreeBSD clang version 21.0.0 does not support this feature. In that
+        // case, and until we identify which version supports this, we omit the atomic property when needed.
+#if defined(TS_MAC) || defined(TS_FREEBSD)
         using TSForkPipePtr = std::shared_ptr<TSForkPipe>;
         std::shared_ptr<TSForkPipe> pipe() const { return _pipe; }
 #else
