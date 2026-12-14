@@ -239,7 +239,7 @@ files_order = [
     filetype('Packaging',     ['*.nsi', '*.control', '*.spec', '*.perms', '*.rules', '*.pc', 'Dockerfile*', '*.nix'], '#'),
     filetype(None,            ['.git', '__pycache__', 'bin', 'data', 'installers', 'build', '*.arch-*', '*.user',
                                '.DS_Store', '*.xlsx', '*.pptx', '*.pdf', '*.bin', '*.ts', '*.xcf', '*.png', '*.svg',
-                               '*.ico', '*.drawio'])
+                               '*.ico', '*.drawio', '*.bkp', '.#*'])
 ]
 
 # Process all files in a directory of the project.
