@@ -21,9 +21,9 @@
 //! TSDuck minor version.
 //! @ingroup app
 //!
-#define TS_VERSION_MINOR 46
+#define TS_VERSION_MINOR 47
 //!
 //! TSDuck commit number (automatically updated by Git hooks).
 //! @ingroup app
 //!
-#define TS_COMMIT 5001
+#define TS_COMMIT 5002

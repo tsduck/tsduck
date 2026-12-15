@@ -487,6 +487,9 @@ if [[ -n $M32 ]]; then
     LDFLAGS_M32="-m32"
 fi
 
+# On Armv6 or 7 (typically older Raspberry Pi), assume support for atomic instructions.
+[[ $LOCAL_ARCH == armv6* || $LOCAL_ARCH == armv7* ]] && CXXFLAGS_TARGET="-march=armv6kz+fp"
+
 # Get current compiler version, usually in form x.y.z
 [[ -z $GCC_VERSION ]] && GCC_VERSION=$(extract-version "$GCC")
 [[ -z $GCC_MAJOR ]] && GCC_MAJOR=${GCC_VERSION/.*/}

@@ -138,7 +138,7 @@ make stage
 The command `make clean` is necessary when the same repository has already
 been used to build TSDuck, for the previous release for instance.
 
-The command `make statge` takes time. It rebuilds TSDuck from sources and installs
+The command `make stage` takes time. It rebuilds TSDuck from sources and installs
 it in the subdirectory `work/stage/usr/local`. Review that the build generates no
 error and the files are correctly installed.
 
