@@ -172,6 +172,19 @@ void ts::tsp::ProcessorExecutor::processIndividualPackets()
                     // Packet not excluded by --only-label or --except-label => process it.
                     status = _processor->processPacket(*pkt, *pkt_data);
                     addPluginPackets(1);
+                    if (_stalled) {
+                        // The plugin entered the stalled state during processPacket(). All packets in our
+                        // slice of buffer, including this one, have been dropped and passed to the next plugin.
+                        // They may be already reused: don't touch them, don't pass them again.
+                        // Abort processing of the current set of packets and wait for new ones.
+                        pkt_flush = 0;
+                        exitStalledState();
+                        // If these were the last packets, propagate end of input to next plugin, without packet.
+                        if (input_end) {
+                            passPackets(0, output_bitrate, br_confidence, true, aborted);
+                        }
+                        break;
+                    }
                 }
                 else {
                     // The plugin is suspended or some --only-label was specified but the packet does
@@ -360,6 +373,21 @@ void ts::tsp::ProcessorExecutor::processPacketWindows(size_t window_size)
 
         // Let the plugin process the packet window.
         const size_t processed_packets = std::min(_processor->processPacketWindow(win), win.size());
+
+        // If the plugin entered the stalled state during processPacketWindow(), all packets in our slice
+        // of buffer have been dropped and passed to the next plugin. They may be already reused: don't touch
+        // them, don't pass them again. Just loop on waiting for new packets.
+        if (_stalled) {
+            exitStalledState();
+            if (timeout) {
+                aborted = true;
+            }
+            // Propagate end of input or abort only, without packet.
+            if (input_end || aborted) {
+                passPackets(0, output_bitrate, br_confidence, input_end, aborted);
+            }
+            continue;
+        }
 
         // If not all packets from the window were processed, the plugin want to terminate the stream processing.
         if (processed_packets < win.size()) {

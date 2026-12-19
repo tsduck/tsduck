@@ -101,6 +101,11 @@ void ts::TSProcessorArgs::defineArgs(Args& args)
               u"Specify the reception timeout for control commands. "
               u"The default timeout is " + UString::Chrono(DEFAULT_CONTROL_TIMEOUT, true) + u".");
 
+    args.option(u"drop-on-stalled-plugin");
+    args.help(u"drop-on-stalled-plugin",
+              u"When a plugin is in a stalled state (for instance when waiting to reconnect to an inaccessible peer), "
+              u"drop all packets reaching this plugin instead of waiting for the stalled plugin to restart.");
+
     args.option<cn::milliseconds>(u"final-wait");
     args.help(u"final-wait",
               u"Wait the specified duration after the last input packet. "
@@ -182,6 +187,7 @@ bool ts::TSProcessorArgs::loadArgs(DuckContext& duck, Args& args)
     app_name = args.appName();
     log_plugin_index = args.present(u"log-plugin-index");
     ignore_jt = args.present(u"ignore-joint-termination");
+    drop_on_stalled = args.present(u"drop-on-stalled-plugin");
 
     // Get control port parameters.
     // Without proper authentication, the local host is the only allowed client by default.

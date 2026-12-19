@@ -34,9 +34,12 @@ namespace ts {
     //!
     //! Message output
     //! --------------
-    //! A shared library must exclusively use the tsp object for text display and must never use @c std::cout,
-    //! @c printf or alike. When called in multi-threaded context, the supplied tsp object is thread-safe and
-    //! asynchronous (the methods return to the caller without waiting for the message to be printed).
+    //! A plugin must exclusively use the tsp object for text display and must never use @c std::cout, @c printf or alike.
+    //! When called in multi-threaded context, the supplied tsp object is thread-safe and asynchronous (the methods return
+    //! to the caller without waiting for the message to be printed).
+    //!
+    //! Each plugin is a distant subclass of Report. The Report base part of a plugin object always redirects all its
+    //! messages through its associated TSP object. Therefore, in a plugin, using tsp->log() and this->log() are equivalent.
     //!
     //! "Joint termination" support
     //! ---------------------------
@@ -45,10 +48,30 @@ namespace ts {
     //!
     //! The idea behind "joint termination" is to terminate tsp when several plugins have jointly terminated their processing.
     //!
-    //! First, a plugin must decide to use "joint termination". This is usually done in method start(),
-    //! using useJointTermination (bool) when the option -\-joint-termination is specified on the command line.
+    //! First, a plugin must decide to use "joint termination". This is usually done in method start(), using
+    //! useJointTermination(bool) when the option -\-joint-termination is specified on the command line for that plugin.
     //!
-    //! When the plugin has completed its work, it reports this using jointTerminate().
+    //! When the plugin has completed its work, it reports this using jointTerminate(). The plugin may continue to receive
+    //! packets until all plugins which have initially called useJointTermination(bool) have finally called jointTerminate().
+    //! When the last plugin using joint termination calls jointTerminate(), the tsp processing terminates.
+    //!
+    //! "Stalled plugin" support
+    //! ------------------------
+    //! A plugin can decide to declare itself as "stalled" for a while. The typical example is an output plugin which
+    //! needs to connect to a peer, or receive a connection request from a peer, before outputting packets. Because
+    //! the plugin may wait for a long time before being able to proceed, the plugin may declare itself as "stalled".
+    //! When the peer is connected, then the plugin exits from its stalled state.
+    //!
+    //! By default, tsp never loses any packet. If a plugin is stalled, the usual flow control applies and packets wait
+    //! until the stalled plugin accepts them.
+    //!
+    //! Sometimes, in real-time processing, the user may prefer to drop packets when a plugin is stalled. This is specified
+    //! by the tsp command line option -\-drop-on-stalled-plugin. In that case, packets continues to flow from the input
+    //! plugin up to the stalled plugin, where they are dropped. Thus, when the stalled plugin restarts, it receives fresh
+    //! packets from the input plugin, instead of old packets waiting for the plugin to exit its "stalled" state.
+    //!
+    //! Note: an input plugin cannot declare itself as stalled. It doesn't make sense since no preceding plugin
+    //! can provide packets to an input plugin.
     //!
     class TSDUCKDLL TSP: public Report, public AbortInterface
     {
@@ -178,7 +201,30 @@ namespace ts {
         bool thisJointTerminated() const { return _jt_completed; }
 
         //!
-        //! Virtual desctructor.
+        //! Used by the plugin to enter "stalled" state.
+        //!
+        //! This method shall be called by a plugin method processPacket() (packet processing plugin) or send() (output plugin)
+        //! when it enters a potentially long wait state. Stalled state is ignored when the tsp option -\-drop-on-stalled-plugin
+        //! is not specified. The returned values of startStalled() shall be used by the plugin to check if stalled state is
+        //! effective. The stalled state is implicitly terminated when the plugin method processPacket() or send() returns.
+        //!
+        //! An input plugin cannot enter a stalled state.
+        //!
+        //! @return When true, the stalled state is effective and the plugin should ignore any packet being processed. This is
+        //! returned when the user has selected option -\-drop-on-stalled-plugin. When the returned value is true, the calling
+        //! plugin method shall ignore the packet address it received because packets are dropped and the buffer is reused by
+        //! incoming packets. When the returned value is false, the plugin shall do nothing specific and normally process packets.
+        //!
+        bool startStalled();
+
+        //!
+        //! Check if the plugin is in stalled state and shall ignore packets.
+        //! @return True if the plugin is in stalled state and the user has selected option -\-drop-on-stalled-plugin. False otherwise.
+        //!
+        bool isStalled() const { return _stalled; }
+
+        //!
+        //! Destructor.
         //!
         virtual ~TSP() override;
 
@@ -189,6 +235,7 @@ namespace ts {
         BitRateConfidence _tsp_bitrate_confidence = BitRateConfidence::LOW;  //!< TSP input bitrate confidence.
         cn::milliseconds  _tsp_timeout = cn::milliseconds(-1);  //!< Timeout when waiting for packets, infinite if negative.
         std::atomic_bool  _tsp_aborting = false;     //!< TSP is currently aborting.
+        std::atomic_bool  _stalled = false;          //!< The plugin is stalled and packets should be dropped.
 
         //!
         //! Constructor for subclasses.
@@ -202,19 +249,25 @@ namespace ts {
         //! Account for more processed packets in this plugin object.
         //! @param [in] incr Add this number of processed packets in the plugin object.
         //!
-        void addPluginPackets(size_t incr) {_plugin_packets += incr; _total_packets += incr;}
+        void addPluginPackets(size_t incr) { _plugin_packets += incr; _total_packets += incr; }
 
         //!
         //! Account for more processed packets in this plugin thread, but excluded from plugin object.
         //! @param [in] incr Add this number of processed packets in the plugin thread.
         //!
-        void addNonPluginPackets(size_t incr) {_total_packets += incr;}
+        void addNonPluginPackets(size_t incr) { _total_packets += incr; }
 
         //!
         //! Restart accounting for plugin session.
         //! Typically invoked when the plugin is restarted.
         //!
         void restartPluginSession() { _plugin_packets = 0; }
+
+        //!
+        //! Called when the plugin enters "stalled" state, with option -\-drop-on-stalled-plugin active.
+        //! The base implementation does nothing. Subclasses may override it.
+        //!
+        virtual void enterStalledState();
 
     private:
         PluginType    _plugin_type;           // Plugin type.

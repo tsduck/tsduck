@@ -2,6 +2,16 @@ TSDUCK CHANGE LOG AND RELEASE NOTES
 
 -------------------------------------------------------------------------------
 
+VERSION 3.47-5004 (December 2026)
+
+[IMP] Improvements on existing commands and plugins:
+
+  * New options in existing commands and plugins:
+    - Option --drop-on-stalled-plugin in "tsp".
+    - Options --multiple, --restart-delay in output plugin "rist".
+
+-------------------------------------------------------------------------------
+
 VERSION 3.46-5001 (December 2026)
 
 [INC] Incompatibilities with previous versions:

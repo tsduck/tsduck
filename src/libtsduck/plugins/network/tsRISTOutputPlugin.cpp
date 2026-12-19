@@ -53,16 +53,21 @@ class ts::RISTOutputPlugin::Guts
 {
      TS_NOBUILD_NOCOPY(Guts);
 public:
-     TSDatagramOutput datagram;
-     RISTPluginData   rist;
-     bool             npd = false;  // null packet deletion
+     RISTOutputPlugin* parent;
+     TSDatagramOutput  datagram;
+     RISTPluginData    rist;
+     bool              npd = false;  // null packet deletion
 
      // Constructor.
      Guts(RISTOutputPlugin* plugin) :
+         parent(plugin),
          datagram(*plugin, TSDatagramOutputOptions::ALLOW_RS204, plugin),
          rist(*plugin)
      {
      }
+
+     // Initialize and start the RIST context.
+     bool start();
 };
 
 
@@ -77,8 +82,14 @@ ts::RISTOutputPlugin::RISTOutputPlugin(TSP* tsp_) :
     _guts->datagram.defineArgs(*this);
     _guts->rist.defineArgs(*this);
 
+    option(u"multiple", 'm');
+    help(u"multiple", u"When the receiver peer disconnects, wait for another one and continue.");
+
     option(u"null-packet-deletion", 'n');
     help(u"null-packet-deletion", u"Enable null packet deletion. The receiver needs to support this.");
+
+    option<cn::milliseconds>(u"restart-delay");
+    help(u"restart-delay", u"With --multiple, wait the specified delay before restarting.");
 }
 
 ts::RISTOutputPlugin::~RISTOutputPlugin()
@@ -92,6 +103,8 @@ ts::RISTOutputPlugin::~RISTOutputPlugin()
 
 bool ts::RISTOutputPlugin::getOptions()
 {
+    _multiple = present(u"multiple");
+    getChronoValue(_restart_delay, u"restart-delay");
     _guts->npd = present(u"null-packet-deletion");
     return _guts->datagram.loadArgs(duck, *this) && _guts->rist.loadArgs(duck, *this);
 }
@@ -113,38 +126,14 @@ bool ts::RISTOutputPlugin::start()
         return false;
     }
 
-    // Initialize the RIST context.
-    debug(u"calling rist_sender_create, profile: %d", _guts->rist.profile);
-    if (::rist_sender_create(&_guts->rist.ctx, _guts->rist.profile, 0, &_guts->rist.log) != 0) {
-        error(u"error in rist_sender_create");
+    // With --multiple, will connect when first packet is sent.
+    if (_multiple || _guts->start()) {
+        return true;
+    }
+    else {
         _guts->datagram.close(0, true);
         return false;
     }
-
-    // Add null packet deletion option if requested.
-    if (_guts->npd && ::rist_sender_npd_enable(_guts->rist.ctx) < 0) {
-        error(u"error setting null-packet deletion");
-        _guts->datagram.close(0, true);
-        _guts->rist.cleanup();
-        return false;
-    }
-
-    // Add all peers to the RIST context.
-    if (!_guts->rist.addPeers()) {
-        _guts->datagram.close(0, true);
-        return false;
-    }
-
-    // Start transmission.
-    debug(u"calling rist_start");
-    if (::rist_start(_guts->rist.ctx) != 0) {
-        error(u"error starting RIST transmission");
-        _guts->datagram.close(0, true);
-        _guts->rist.cleanup();
-        return false;
-    }
-
-    return true;
 }
 
 
@@ -156,6 +145,43 @@ bool ts::RISTOutputPlugin::stop()
 {
     _guts->datagram.close(tsp->bitrate(), true);
     _guts->rist.cleanup();
+    return true;
+}
+
+
+//----------------------------------------------------------------------------
+// Initialize and start the RIST context.
+//----------------------------------------------------------------------------
+
+bool ts::RISTOutputPlugin::Guts::start()
+{
+    // Initialize the RIST context.
+    parent->debug(u"calling rist_sender_create, profile: %d", rist.profile);
+    if (::rist_sender_create(&rist.ctx, rist.profile, 0, &rist.log) != 0) {
+        parent->error(u"error in rist_sender_create");
+        return false;
+    }
+
+    // Add null packet deletion option if requested.
+    if (npd && ::rist_sender_npd_enable(rist.ctx) < 0) {
+        parent->error(u"error setting null-packet deletion");
+        rist.cleanup();
+        return false;
+    }
+
+    // Add all peers to the RIST context.
+    if (!rist.addPeers()) {
+        rist.cleanup();
+        return false;
+    }
+
+    // Start transmission.
+    parent->debug(u"calling rist_start");
+    if (::rist_start(rist.ctx) != 0) {
+        parent->error(u"error starting RIST transmission");
+        rist.cleanup();
+        return false;
+    }
     return true;
 }
 
@@ -176,23 +202,65 @@ bool ts::RISTOutputPlugin::send(const TSPacket* packets, const TSPacketMetadata*
 
 bool ts::RISTOutputPlugin::sendDatagram(const void* address, size_t size, bool& drop_remaining_packets)
 {
-    // Build a RIST data block describing the data to send.
-    ::rist_data_block dblock;
-    TS_ZERO(dblock);
-    dblock.payload = address;
-    dblock.payload_len = size;
+    // Loop on restart with multiple sessions.
+    for (;;) {
 
-    // Send the RIST message.
-    const int sent = ::rist_sender_data_write(_guts->rist.ctx, &dblock);
-    if (sent < 0) {
-        error(u"error sending data to RIST");
-        return false;
+        // If not connected, do it now (--multiple mode, either first packet or reconnecting after failure and wait).
+        if (_guts->rist.ctx == nullptr) {
+            // Declare the plugin as stalled. The connection may take a long time, especially in listener mode.
+            if (!drop_remaining_packets) {
+                drop_remaining_packets = tsp->startStalled();
+            }
+            // Try to connect. May take a long time.
+            if (!_guts->start()) {
+                // Failed to connect, give up.
+                return false;
+            }
+            // If we were stalled, needs to return asap with success because packets were dropped.
+            if (drop_remaining_packets) {
+                return true;
+            }
+        }
+
+        // Build a RIST data block describing the data to send.
+        ::rist_data_block dblock;
+        TS_ZERO(dblock);
+        dblock.payload = address;
+        dblock.payload_len = size;
+
+        // Send the RIST message. Loop until everything is gone.
+        while (dblock.payload_len > 0) {
+            const int res = ::rist_sender_data_write(_guts->rist.ctx, &dblock);
+            if (res <= 0) {
+                error(u"error sending data to RIST");
+                break;
+            }
+            else {
+                const size_t sent = std::min<size_t>(dblock.payload_len, res);
+                dblock.payload = reinterpret_cast<const uint8_t*>(dblock.payload) + sent;
+                dblock.payload_len -= sent;
+            }
+        }
+
+        if (dblock.payload_len == 0) {
+            // Successfully sent.
+            return true;
+        }
+        else if (!_multiple) {
+            // Send error, no multiple sessions, terminate here.
+            return false;
+        }
+        else {
+            // Multiple sessions, close context and re-open after looping back to acquire another receiver.
+            _guts->rist.cleanup();
+
+            // Declare the plugin as stalled during the wait time.
+            if (_restart_delay > cn::milliseconds::zero()) {
+                drop_remaining_packets = tsp->startStalled();
+                std::this_thread::sleep_for(_restart_delay);
+            }
+        }
     }
-    else if (size_t(sent) != size) {
-        // Don't really know what to do, retry with the rest?
-        warning(u"sent %d bytes to RIST, only %d were written", size, sent);
-    }
-    return true;
 }
 
 #endif // TS_NO_RIST

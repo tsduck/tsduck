@@ -26,5 +26,6 @@ namespace ts {
         UString app_name {};                //!< Application name, for help messages.
         bool    ignore_jt = false;          //!< Ignore "joint termination" options in plugins.
         bool    log_plugin_index = false;   //!< Log plugin index with plugin name.
+        bool    drop_on_stalled = false;    //!< Drop packets when hitting a stalled plugin.
     };
 }

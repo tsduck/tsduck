@@ -93,4 +93,11 @@ The server accepts only one HTTP connection at a time.
 When present, the optional address shall specify a local IP address or host name.
 By default, the server listens on all local interfaces.
 
+[.optdoc]
+While waiting for a client, the `http` output plugin places itself in "stalled" state.
+By default, all packets are waiting inside the `tsp` buffer until a new client is connected.
+On the other hand, if `tsp` option `--drop-on-stalled-plugin` is used, the flow of packets
+continues but all packets are dropped before being passed to the output plugin while
+it is in stalled state.
+
 include::{docdir}/opt/group-common-outputs.adoc[tags=!*]

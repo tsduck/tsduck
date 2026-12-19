@@ -36,6 +36,10 @@ namespace ts {
         virtual bool send(const TSPacket*, const TSPacketMetadata*, size_t) override;
 
     private:
+        // Command line options.
+        bool             _multiple = false;  // Accept multiple (sequential) connections.
+        cn::milliseconds _restart_delay {};  // If _multiple, wait before reconnecting.
+
         // The actual implementation is private to the body of the class.
         class Guts;
         std::unique_ptr<Guts> _guts {};

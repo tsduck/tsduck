@@ -27,6 +27,29 @@ Usage
 $ tsp -O rist [options] url [url...]
 ----
 
+[.usage]
+General options
+
+[.opt]
+*-m* +
+*--multiple*
+
+[.optdoc]
+When the receiver peer disconnects, wait for another one and continue.
+
+[.optdoc]
+While waiting between two peers, the `rist` output plugin places itself in "stalled" state.
+By default, all packets are waiting inside the `tsp` buffer until a new peer is connected.
+On the other hand, if `tsp` option `--drop-on-stalled-plugin` is used, the flow of packets
+continues but all packets are dropped before being passed to the output plugin while
+it is in stalled state.
+
+[.opt]
+*--restart-delay* _milliseconds_
+
+[.optdoc]
+With `--multiple`, wait the specified number of milliseconds before restarting.
+
 include::{docdir}/opt/group-rist-param.adoc[tags=!*]
 include::{docdir}/opt/group-rist.adoc[tags=!*;output]
 include::{docdir}/opt/group-datagram-output.adoc[tags=!*;rs204]

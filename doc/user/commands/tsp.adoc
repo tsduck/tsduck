@@ -272,6 +272,44 @@ Additionally, the `tsp` option `--ignore-joint-termination` disables this behavi
 When this options is used,
 all plugins continue to pass packets as if some additional joint termination condition was still pending.
 
+[#stalled-plugins]
+==== Stalled plugins
+A plugin can decide to declare itself as "stalled" for a while. The typical
+example is an output plugin which needs to connect to a peer, or receive a
+connection request from a peer, before outputting packets. Because the plugin
+may wait for a long time before being able to proceed, the plugin may declare
+itself as "stalled". When the peer is connected, then the plugin exits from its
+stalled state.
+
+By default, `tsp` never loses any packet. If a plugin is stalled, the usual flow
+control applies and packets wait until the stalled plugin accepts them.
+
+Sometimes, in real-time processing, the user may prefer to drop packets when a
+plugin is stalled. This is specified by the `tsp` command line option
+`--drop-on-stalled-plugin`. In that case, packets continues to flow from the
+input plugin up to the stalled plugin, where they are dropped. Thus, when the
+stalled plugin restarts, it receives fresh packets from the input plugin,
+instead of old packets waiting for the plugin to exit its "stalled" state.
+
+Let's take the example of an output plugin `srt`, `rist`, or `http`, with option
+`--multiple`. If the output is broken because the peer disconnects, the output
+plugin waits for a new client or tries to reconnect after a while, depending if
+the output plugin acts as a server or client. If the input plugin is a live
+stream, by default, the packets are blocked in the `tsp` buffer until the output
+plugin gets a new peer. If the output plugin waited 10 seconds for the new
+peer, the latter will receive blocked packets which are 10 seconds old. This is
+the required behavior to transmit a transport stream file, not a live stream. In
+that case, the user should specify the `tsp` option
+`--drop-on-stalled-plugin`. When the output plugin waits for the new peer, it
+enters a "stalled" state; the real-time input stream flows through the plugin
+chain until it reaches the stalled output plugin, where the packets are
+dropped. When the output plugin reconnects to a new peer, it exits "stalled"
+state and fresh input packets are now transmitted to the peer, instead of
+outdated packets.
+
+NOTE: An input plugin cannot declare itself as stalled. It doesn't make sense
+since no preceding plugin can provide packets to an input plugin.
+
 ==== Packet labelling
 
 Transport streams packets may receive one or more _label_ from any packet processing plugin.
@@ -404,6 +442,16 @@ Example:
 $ tsp --dot -I file -P regulate -P tables -P psi -O drop | dot -T png -o sample-tsp-dot.png
 ----
 image::sample-tsp-dot.png[align="center",alt="Sample command tsp --dot"]
+
+[.opt]
+*--drop-on-stalled-plugin*
+
+[.optdoc]
+When a plugin is in a stalled state (for instance when waiting to reconnect to an inaccessible peer),
+drop all packets reaching this plugin instead of waiting for the stalled plugin to restart.
+
+[.optdoc]
+See the description of xref:stalled-plugins[stalled plugins] above for more details.
 
 [.opt]
 *--final-wait* _milliseconds_

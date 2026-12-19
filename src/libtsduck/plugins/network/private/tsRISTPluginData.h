@@ -22,6 +22,7 @@
 namespace ts {
     //!
     //! Encapsulation of common data for RIST input and output plugins.
+    //! @see https://code.videolan.org/rist/librist/wikis/
     //!
     class RISTPluginData
     {

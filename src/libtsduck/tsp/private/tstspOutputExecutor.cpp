@@ -102,7 +102,9 @@ void ts::tsp::OutputExecutor::main()
         TSPacketMetadata* data = _metadata->base() + pkt_first;
         size_t pkt_remain = pkt_cnt;
 
-        while (!aborted && pkt_remain > 0) {
+        // Stop immediately if the plugin entered the stalled state during send(): our packets
+        // were dropped and passed to the next plugin, they may be already reused.
+        while (!aborted && !_stalled && pkt_remain > 0) {
 
             // Skip dropped packets
             size_t drop_cnt = 0;
@@ -128,21 +130,33 @@ void ts::tsp::OutputExecutor::main()
                     // Don't output packet when the plugin is suspended.
                     addNonPluginPackets(out_subcnt);
                 }
-                else if (_output->send(pkt, data, out_subcnt)) {
-                    // Packet successfully sent.
-                    addPluginPackets(out_subcnt);
-                    output_packets += out_subcnt;
-                }
-                else {
+                else if (!_output->send(pkt, data, out_subcnt)) {
                     // Send error.
                     aborted = true;
                     break;
+                }
+                else if (_stalled) {
+                    // Plugin entered stalled state during send(), the packet buffer has been reused, don't try to access it.
+                    break;
+                }
+                else {
+                    // Packets successfully sent.
+                    addPluginPackets(out_subcnt);
+                    output_packets += out_subcnt;
                 }
                 pkt += out_subcnt;
                 data += out_subcnt;
                 pkt_remain -= out_subcnt;
                 out_cnt -= out_subcnt;
             }
+        }
+
+        if (_stalled) {
+            // The stalled state is automatically cleared on return from send().
+            // Do not manipulate the packet buffer, it may have shifted during the stalled state.
+            // All our packets have already been passed to the next plugin by enterStalledState().
+            pkt_cnt = 0;
+            exitStalledState();
         }
 
         // Pass free buffers to input processor.

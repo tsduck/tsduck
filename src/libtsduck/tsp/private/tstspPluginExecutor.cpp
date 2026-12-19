@@ -126,36 +126,72 @@ void ts::tsp::PluginExecutor::initBuffer(PacketBuffer*         buffer,
 
 bool ts::tsp::PluginExecutor::passPackets(size_t count, const BitRate& bitrate, BitRateConfidence br_confidence, bool input_end, bool aborted)
 {
-    assert(count <= _pkt_cnt);
-
     log(10, u"passPackets(count = %'d, bitrate = %'d, input_end = %s, aborted = %s)", count, bitrate, input_end, aborted);
 
     // We access data under the protection of the global mutex.
     std::lock_guard<std::recursive_mutex> lock(_core->globalMutex());
 
     // Update our buffer: we remove the first 'count' packets from the beginning of our slice of the buffer.
+    assert(count <= _pkt_cnt);
     _pkt_first = (_pkt_first + count) % _buffer->count();
     _pkt_cnt -= count;
 
-    // Update next processor's buffer: add 'count' packets at the end of its slice of the buffer.
-    PluginExecutor* next = ringNext<PluginExecutor>();
-    next->_pkt_cnt += count;
+    // Pass the packet to the next plugin. It the next plugin is in a stalled state, then drop the passed
+    // packets and loop to the next plugin, until a non-stalled plugin is found. Note that the input plugin
+    // can never be stalled. Therefore, we will stop the loop after the output plugin, at worst.
+    PluginExecutor* previous = this;
+    PluginExecutor* next = this;
+    bool is_stalled = false;
+    bool marked_dropped = false;
+    do {
+        next = next->ringNext<PluginExecutor>();
+        is_stalled = next->isStalled();
 
-    // Propagate bitrate and end of input flag to next processor.
-    next->_bitrate = bitrate;
-    next->_br_confidence = br_confidence;
-    next->_input_end = next->_input_end || input_end;
+        // Update next processor's buffer.
+        if (is_stalled) {
+            // Next plugin is stalled: its buffer must be empty.
+            assert(next->_pkt_cnt == 0);
+            assert(next->plugin()->type() != PluginType::INPUT);
+            // Mark all passed packets as dropped. Do it only once if we loop over several stalled plugins.
+            // The passed packets may wrap up at the end of the circular buffer.
+            if (!marked_dropped) {
+                markDropped(next->_pkt_first, count);
+                marked_dropped = true;
+            }
+            // Move the buffer of the stalled plugin after the dropped packets. This slice of buffer remains empty.
+            next->_pkt_first = (next->_pkt_first + count) % _buffer->count();
+        }
+        else {
+            // Normal case: add 'count' packets at the end of the slice of the buffer for the next plugin.
+            next->_pkt_cnt += count;
+        }
 
-    // Wake the next processor when there is some new input data or end of input.
-    if (count > 0 || input_end) {
-        next->_to_do.notify_one();
-    }
+        // Propagate bitrate and end of input flag to next plugin.
+        // Never propagate them to the input plugin (when looping over a stalled output plugin),
+        // like the output plugin does in the normal case.
+        if (next->plugin()->type() != PluginType::INPUT) {
+            next->_bitrate = bitrate;
+            next->_br_confidence = br_confidence;
+            next->_input_end = next->_input_end || input_end;
+        }
 
-    // Force to abort our processor when the next one is aborting. Already done in waitWork() but force immediately.
-    // Don't do that if current is output and next is input because there is no propagation of packets from output back to input.
-    if (plugin()->type() != PluginType::OUTPUT) {
-        aborted = aborted || next->_tsp_aborting;
-    }
+        // Force to abort a plugin executor when the next one is aborting. Already done in waitWork() but force immediately.
+        // Don't do that if next plugin is input because there is no propagation of packets from output back to input.
+        if (next->plugin()->type() != PluginType::INPUT) {
+            aborted = aborted || next->_tsp_aborting;
+            if (aborted) {
+                previous->_tsp_aborting = true; // std::atomic_bool in TSP superclass
+                previous->_to_do.notify_one();
+            }
+        }
+
+        // Wake the next plugin executor when there is some new input data or end of input.
+        if (aborted || count > 0 || input_end) {
+            next->_to_do.notify_one();
+        }
+
+        previous = next;
+    } while (is_stalled);
 
     // Wake the previous processor when we abort (propagate abort conditions backward).
     if (aborted) {
@@ -176,7 +212,7 @@ void ts::tsp::PluginExecutor::waitWork(size_t min_pkt_cnt, size_t& pkt_first, si
                                        BitRate& bitrate, BitRateConfidence& br_confidence,
                                        bool& input_end, bool& aborted, bool &timeout)
 {
-    log(10, u"waitWork(min_pkt_cnt = %'d, ...)", min_pkt_cnt);
+    log(10, u"waitWork(min_pkt_cnt = %'d, ...), input end: %s, aborting: %s", min_pkt_cnt, _input_end, _tsp_aborting);
 
     // Cannot allocate more than the buffer size.
     if (min_pkt_cnt > _buffer->count()) {
@@ -233,6 +269,71 @@ void ts::tsp::PluginExecutor::waitWork(size_t min_pkt_cnt, size_t& pkt_first, si
 
     log(10, u"waitWork(min_pkt_cnt = %'d, pkt_first = %'d, pkt_cnt = %'d, bitrate = %'d, input_end = %s, aborted = %s, timeout = %s)",
         min_pkt_cnt, pkt_first, pkt_cnt, bitrate, input_end, aborted, timeout);
+}
+
+
+//----------------------------------------------------------------------------
+// Called when the plugin enters "stalled" state.
+//----------------------------------------------------------------------------
+
+void ts::tsp::PluginExecutor::enterStalledState()
+{
+    // We access global data under the protection of the global mutex.
+    std::lock_guard<std::recursive_mutex> lock(_core->globalMutex());
+
+    // Declare the plugin as stalled under the protection of the global mutex. All other threads
+    // check the stalled state of a plugin under the same mutex. Therefore, the stalled state
+    // and the emptiness of the slice of buffer are atomically set for all other threads.
+    _stalled = true;
+
+    // Mark all packets in our slice of buffer as dropped. The slice may wrap up at the end of the buffer.
+    // Warning: this may not be the right thing to do for a packet processor plugin.
+    // We could hit the case where the plugin stalls after processing some but not all
+    // of its slice of packets. By dropping them all, the already processed packets are
+    // dropped as well. Whether this is right or not depends on the definition of the
+    // stalled state and what should be done. Let's say we do it that way for now.
+    const size_t count = _pkt_cnt;
+    markDropped(_pkt_first, count);
+
+    // Pass the dropped packets to the next plugin (the one which receives our packets).
+    // In the circular buffer, the slice of the next plugin ends where our slice starts.
+    // So, the dropped packets are appended to the slice of the next plugin and the ring
+    // remains consistent. If the next plugin is stalled too, passPackets() loops over
+    // all subsequent stalled plugins. Do not propagate input end or abort here: this
+    // will be done by the plugin thread when it exits the stalled state.
+    passPackets(count, _bitrate, _br_confidence, false, false);
+}
+
+
+//----------------------------------------------------------------------------
+// Called by the plugin executor thread when the plugin exits "stalled" state.
+//----------------------------------------------------------------------------
+
+void ts::tsp::PluginExecutor::exitStalledState()
+{
+    if (_stalled) {
+        std::lock_guard<std::recursive_mutex> lock(_core->globalMutex());
+        debug(u"exiting stalled state");
+        // While we were stalled, our slice of buffer remained empty.
+        assert(_pkt_cnt == 0);
+        _stalled = false;
+    }
+}
+
+
+//----------------------------------------------------------------------------
+// Mark a range of packets as dropped in the circular buffer.
+// Must be called under the protection of the global mutex.
+//----------------------------------------------------------------------------
+
+void ts::tsp::PluginExecutor::markDropped(size_t first, size_t count)
+{
+    assert(count <= _buffer->count());
+    TSPacket* const base = _buffer->base();
+    const size_t size = _buffer->count();
+    for (size_t i = 0; i < count; ++i) {
+        base[(first + i) % size].b[0] = 0;
+    }
 }
 
 

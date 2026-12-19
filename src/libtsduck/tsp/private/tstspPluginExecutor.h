@@ -189,6 +189,24 @@ namespace ts::tsp {
         //!
         bool processPendingRestart(bool& restarted);
 
+        // Inherited from TSP.
+        virtual void enterStalledState() override;
+
+        //!
+        //! Exit the "stalled" state, if the plugin was stalled.
+        //! Must be called by the plugin executor thread when the plugin method (send(), processPacket(), etc.) returns.
+        //! The executor shall not access the packets it previously got from waitWork(), they were dropped and reused.
+        //!
+        void exitStalledState();
+
+        //!
+        //! Mark a range of packets as dropped in the circular buffer. The range may wrap up at the end of the buffer.
+        //! Must be called under the protection of the global mutex.
+        //! @param [in] first Index of the first packet in the buffer.
+        //! @param [in] count Number of packets to mark.
+        //!
+        void markDropped(size_t first, size_t count);
+
     private:
         // Registry of plugin event handlers.
         const PluginEventHandlerRegistry& _handlers;

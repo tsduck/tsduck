@@ -33,10 +33,16 @@ namespace ts {
         virtual bool send(const TSPacket*, const TSPacketMetadata*, size_t) override;
 
     private:
+        // Command line options.
         bool             _multiple = false;    // Accept multiple (sequential) connections.
         cn::milliseconds _restart_delay {};    // If _multiple, wait before reconnecting.
+
+        // Working data.
         TSDatagramOutput _datagram {*this, TSDatagramOutputOptions::ALLOW_RS204, this}; // Buffering TS packets.
         SRTSocket        _sock {this};         // Outgoing SRT socket.
+
+        // Connect to the peer (client mode), or wait for a peer to connect (listener mode).
+        bool connectPeer();
 
         // Implementation of TSDatagramOutputHandlerInterface.
         virtual bool sendDatagram(const void* address, size_t size, bool& drop_remaining_packets) override;

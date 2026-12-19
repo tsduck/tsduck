@@ -124,11 +124,19 @@ bool ts::HTTPOutputPlugin::stop()
 
 bool ts::HTTPOutputPlugin::send(const TSPacket* buffer, const TSPacketMetadata* pkt_data, size_t packet_count)
 {
+    // Indicate that the plugin is stalled and all remaining packets should be dropped without being sent.
+    bool drop_remaining_packets = false;
+
     // Loop over multiple clients if necessary.
     while (!tsp->aborting()) {
 
         // Establish one client connection, if none is connected.
         while (!_client.isConnected()) {
+
+            // Declare the plugin as stalled while waiting for a client.
+            if (!drop_remaining_packets) {
+                drop_remaining_packets = tsp->startStalled();
+            }
 
             // Wait for a new incoming client.
             IPSocketAddress client_address;
@@ -151,6 +159,11 @@ bool ts::HTTPOutputPlugin::send(const TSPacket* buffer, const TSPacketMetadata* 
             if (!_multiple_clients) {
                 return false;
             }
+        }
+
+        // If we were stalled, needs to return asap with success because packets were dropped.
+        if (drop_remaining_packets) {
+            return true;
         }
 
         // Send the TS packets to the client.

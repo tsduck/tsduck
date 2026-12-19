@@ -64,23 +64,38 @@ bool ts::SRTOutputPlugin::getOptions()
 
 bool ts::SRTOutputPlugin::start()
 {
+    // Override SRT payload size if not set on the command line.
+    if (_sock.args().payload_size < 0) {
+        _sock.args().payload_size = int32_t(_datagram.maxPayloadSize());
+    }
     _sock.args().displayURL(*this, u"starting ");
 
-    bool success = _datagram.open();
+    // Open the datagram packetization layer.
+    if (!_datagram.open()) {
+        return false;
+    }
+
+    // With --multiple, will connect when first packet is sent.
+    if (_multiple || connectPeer()) {
+        return true;
+    }
+    else {
+        _datagram.close(0, true);
+        return false;
+    }
+}
+
+
+//----------------------------------------------------------------------------
+// Connect to the peer (client), or wait for a peer to connect (listener).
+//----------------------------------------------------------------------------
+
+bool ts::SRTOutputPlugin::connectPeer()
+{
+    const bool success = _sock.open();
     IPSocketAddress local, remote;
-    if (success) {
-        // Override SRT payload size if not set on the command line.
-        if (_sock.args().payload_size < 0) {
-            _sock.args().payload_size = int32_t(_datagram.maxPayloadSize());
-        }
-        // Open the SRT layer.
-        success = _sock.open();
-        if (!success) {
-            _datagram.close(0, true);
-        }
-        else if (_sock.getPeers(local, remote)) {
-            verbose(u"connected to %s (local: %s)", remote, local);
-        }
+    if (success && _sock.getPeers(local, remote)) {
+        verbose(u"connected to %s (local: %s)", remote, local);
     }
     return success;
 }
@@ -116,10 +131,30 @@ bool ts::SRTOutputPlugin::sendDatagram(const void* address, size_t size, bool& d
 {
     // Loop on restart with multiple sessions.
     for (;;) {
+
+        // If not connected, do it now (--multiple mode, either first packet or reconnecting after failure and wait).
+        if (!_sock.isOpen()) {
+            // Declare the plugin as stalled. The connection may take a long time, especially in listener mode.
+            if (!drop_remaining_packets) {
+                drop_remaining_packets = tsp->startStalled();
+            }
+            // Try to connect. May take a long time.
+            if (!connectPeer()) {
+                // Failed to connect, give up.
+                return false;
+            }
+            // If we were stalled, needs to return asap with success because packets were dropped.
+            if (drop_remaining_packets) {
+                return true;
+            }
+        }
+
         // Send the datagram.
         if (_sock.send(address, size)) {
+            // Successfully sent.
             return true;
         }
+
         // Send error.
         if (!_sock.peerDisconnected()) {
             // Actual error, not a clean disconnection from the receiver, do not retry, even with --multiple.
@@ -130,14 +165,14 @@ bool ts::SRTOutputPlugin::sendDatagram(const void* address, size_t size, bool& d
             // No multiple sessions, terminate here.
             return false;
         }
-        // Multiple sessions, close socket and re-open to acquire another receiver.
-        _datagram.close(tsp->bitrate(), true);
+
+        // Multiple sessions, close socket and re-open after looping back to acquire another receiver.
         _sock.close();
+
+        // Declare the plugin as stalled during the wait time.
         if (_restart_delay > cn::milliseconds::zero()) {
+            drop_remaining_packets = tsp->startStalled();
             std::this_thread::sleep_for(_restart_delay);
-        }
-        if (!start()) {
-            return false;
         }
     }
 }

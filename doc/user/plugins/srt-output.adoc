@@ -59,6 +59,13 @@ General options
 [.optdoc]
 When the receiver peer disconnects, wait for another one and continue.
 
+[.optdoc]
+While waiting between two peers, the `srt` output plugin places itself in "stalled" state.
+By default, all packets are waiting inside the `tsp` buffer until a new peer is connected.
+On the other hand, if `tsp` option `--drop-on-stalled-plugin` is used, the flow of packets
+continues but all packets are dropped before being passed to the output plugin while
+it is in stalled state.
+
 [.opt]
 *--restart-delay* _milliseconds_
 
