@@ -70,6 +70,14 @@ ts::UString ts::ArgsWithPlugins::getHelpText(HelpFormat format, size_t line_widt
             }
             text.append(u"-O:string");
         }
+        if (_allow_dispatch) {
+            if (!text.empty()) {
+                text += LINE_FEED;
+            }
+            text.append(u"-B:string");
+            text += LINE_FEED;
+            text.append(u"-E:string");
+        }
     }
     return text;
 }
@@ -89,6 +97,7 @@ void ts::ArgsWithPlugins::setSyntax(const UString& syntax)
 void ts::ArgsWithPlugins::setDirectSyntax(const UString& syntax)
 {
     // Add plugin definitions.
+    _base_syntax = syntax;
     UString s(syntax);
     if (_max_inputs > 0) {
         s.append(u" \\\n    [-I input-name [input-options]]");
@@ -108,6 +117,10 @@ void ts::ArgsWithPlugins::setDirectSyntax(const UString& syntax)
             s.append(u" ...");
         }
     }
+    if (_allow_dispatch) {
+        s.append(u" \\\n    [-B dispatch-name [dispatch-output-options]] ...");
+        s.append(u" \\\n    [-E dispatch-name [dispatch-input-options]] ...");
+    }
 
     // Call superclass.
     Args::setSyntax(s);
@@ -115,6 +128,25 @@ void ts::ArgsWithPlugins::setDirectSyntax(const UString& syntax)
 
 
 //----------------------------------------------------------------------------
+// Allow the options -B and -E.
+
+void ts::ArgsWithPlugins::allowDispatchPoints(bool on)
+{
+    _allow_dispatch = on;
+    setDirectSyntax(_base_syntax);
+}
+
+
+// Check if the command line contains dispatch points.
+
+bool ts::ArgsWithPlugins::hasDispatchPoints() const
+{
+    return std::any_of(_segments.begin(), _segments.end(), [](const Segment& seg) {
+        return seg.type == SegmentType::DISPATCH_INPUT || seg.type == SegmentType::DISPATCH_OUTPUT;
+    });
+}
+
+
 // Get plugins of a given type, after command line analysis.
 //----------------------------------------------------------------------------
 
@@ -169,6 +201,7 @@ bool ts::ArgsWithPlugins::analyze(const UString& app_name, const UStringVector& 
 {
     // Clear plugins.
     _plugins.clear();
+    _segments.clear();
 
     // Process redirections.
     ts::UStringVector args(arguments);
@@ -177,7 +210,7 @@ bool ts::ArgsWithPlugins::analyze(const UString& app_name, const UStringVector& 
     }
 
     // Locate the first processor option. All preceeding options are command-specific options and must be analyzed.
-    PluginType plugin_type = PluginType::PROCESSOR;
+    SegmentType plugin_type = SegmentType::PROCESSOR;
     size_t plugin_index = nextProcOpt(args, 0, plugin_type);
 
     // Analyze the command-specifc options, not including the plugin options, not processing redirections.
@@ -201,21 +234,28 @@ bool ts::ArgsWithPlugins::analyze(const UString& app_name, const UStringVector& 
             break;
         }
 
-        // Reference to current list of plugins of that type.
-        PluginOptionsVector& options(_plugins[plugin_type]);
-
         // Record plugin name and parameters.
-        options.resize(options.size() + 1);
-        PluginOptions& opt(options[options.size() - 1]);
-        opt.name = args[plugin_index + 1];
-        opt.args.clear();
+        Segment seg;
+        seg.type = plugin_type;
+        seg.options.name = args[plugin_index + 1];
 
         // Search for next plugin.
         const size_t start = plugin_index;
         plugin_index = nextProcOpt(args, plugin_index + 2, plugin_type);
 
         // Now set options of previous plugin.
-        opt.args.insert(opt.args.begin(), args.begin() + start + 2, args.begin() + plugin_index);
+        seg.options.args.insert(seg.options.args.begin(), args.begin() + start + 2, args.begin() + plugin_index);
+        _segments.push_back(seg);
+
+        // Also store plugins by type.
+        switch (seg.type) {
+            case SegmentType::INPUT: _plugins[PluginType::INPUT].push_back(seg.options); break;
+            case SegmentType::PROCESSOR: _plugins[PluginType::PROCESSOR].push_back(seg.options); break;
+            case SegmentType::OUTPUT: _plugins[PluginType::OUTPUT].push_back(seg.options); break;
+            case SegmentType::DISPATCH_OUTPUT:
+            case SegmentType::DISPATCH_INPUT:
+            default: break;
+        }
     }
 
     // Load default plugins.
@@ -261,20 +301,28 @@ bool ts::ArgsWithPlugins::analyze(const UString& app_name, const UStringVector& 
 // Search the next plugin option.
 //----------------------------------------------------------------------------
 
-size_t ts::ArgsWithPlugins::nextProcOpt(const UStringVector& args, size_t index, PluginType& type)
+size_t ts::ArgsWithPlugins::nextProcOpt(const UStringVector& args, size_t index, SegmentType& type)
 {
     while (index < args.size()) {
         const UString& arg(args[index]);
         if (arg == u"-I") {
-            type = PluginType::INPUT;
+            type = SegmentType::INPUT;
             return index;
         }
         if (arg == u"-O") {
-            type = PluginType::OUTPUT;
+            type = SegmentType::OUTPUT;
             return index;
         }
         if (arg == u"-P") {
-            type = PluginType::PROCESSOR;
+            type = SegmentType::PROCESSOR;
+            return index;
+        }
+        if (_allow_dispatch && arg == u"-B") {
+            type = SegmentType::DISPATCH_OUTPUT;
+            return index;
+        }
+        if (_allow_dispatch && arg == u"-E") {
+            type = SegmentType::DISPATCH_INPUT;
             return index;
         }
         index++;

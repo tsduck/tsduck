@@ -19,8 +19,7 @@ namespace ts {
     //!
     //! Command line arguments for commands with plugins.
     //!
-    //! The command line is analyzed, keeping command-specific options and
-    //! plugin descriptions apart.
+    //! The command line is analyzed, keeping command-specific options and plugin descriptions apart.
     //!
     //! The option -\-list-plugins is automatically added and processed.
     //!
@@ -82,13 +81,57 @@ namespace ts {
         //!
         void getPlugins(PluginOptionsVector& plugins, PluginType type) const;
 
+        //!
+        //! Type of segment in the command line.
+        //!
+        enum class SegmentType {
+            INPUT,            //!< Input plugin, -I.
+            PROCESSOR,        //!< Packet processor plugin, -P.
+            OUTPUT,           //!< Output plugin, -O.
+            DISPATCH_OUTPUT,  //!< Output of a dispatch point, beginning of a branch, -B.
+            DISPATCH_INPUT,   //!< Input of a dispatch point, end of a branch, -E.
+        };
+
+        //!
+        //! Description of a segment of the command line (plugin or dispatch point reference).
+        //!
+        class TSDUCKDLL Segment
+        {
+        public:
+            SegmentType   type = SegmentType::PROCESSOR;  //!< Type of segment.
+            PluginOptions options {};                     //!< Plugin name or dispatch name, with its options.
+        };
+
+        //!
+        //! Allow the options -B and -E (dispatch points in graphs of plugins).
+        //! Must be called before analyze().
+        //! @param [in] on True to allow the options -B and -E.
+        //!
+        void allowDispatchPoints(bool on);
+
+        //!
+        //! Check if the command line contains dispatch points (-B or -E).
+        //! @return True if the command line contains dispatch points.
+        //!
+        bool hasDispatchPoints() const;
+
+        //!
+        //! Get all segments of the command line (plugins and dispatch points), in command line order.
+        //! Default plugins from the configuration file are not included.
+        //! @return A constant reference to the vector of segments.
+        //!
+        const std::vector<Segment>& segments() const { return _segments; }
+
     private:
-        const size_t _min_inputs;
-        const size_t _max_inputs;
-        const size_t _min_plugins;
-        const size_t _max_plugins;
-        const size_t _min_outputs;
-        const size_t _max_outputs;
+        const size_t         _min_inputs;
+        const size_t         _max_inputs;
+        const size_t         _min_plugins;
+        const size_t         _max_plugins;
+        const size_t         _min_outputs;
+        const size_t         _max_outputs;
+        bool                 _allow_dispatch = false;
+        UString              _base_syntax {};
+        std::vector<Segment> _segments {};
         std::map<PluginType,PluginOptionsVector> _plugins {};
 
         // Non-virtual version of setSyntax(), can be called in constructor.
@@ -98,7 +141,7 @@ namespace ts {
         void processListPlugins();
 
         // Search next plugin option.
-        size_t nextProcOpt(const UStringVector& args, size_t index, PluginType& type);
+        size_t nextProcOpt(const UStringVector& args, size_t index, SegmentType& type);
 
         // Load default list of plugins by type.
         void loadDefaultPlugins(PluginType type, const UString& entry);

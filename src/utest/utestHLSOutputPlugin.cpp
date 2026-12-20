@@ -214,8 +214,7 @@ namespace {
         ts::AsyncReport log(tsunit::Debug::On() ? ts::Severity::Debug : ts::Severity::Warning);
         Input input(packets);
         ts::TSProcessorArgs opt;
-        opt.input = {u"memory", {}};
-        opt.output = {u"hls", hls_args};
+        opt.setLinearChain({u"memory", {}}, {}, {u"hls", hls_args});
 
         ts::TSProcessor tsp(log);
         tsp.registerEventHandler(&input, ts::PluginType::INPUT);

@@ -100,8 +100,9 @@ TSDUCKPY bool tspyStartTSProcessor(void* tsp, const tspyTSProcessorArgs* pyargs)
     args.log_plugin_index = bool(pyargs->log_plugin_index);
 
     // Default input and output plugins.
-    args.input.set(u"null");
-    args.output.set(u"drop");
+    ts::PluginOptions input(u"null");
+    ts::PluginOptions output(u"drop");
+    ts::PluginOptionsVector plugins;
 
     // Split plugins strings.
     const ts::UStringList fields(ts::py::ToStringList(pyargs->plugins, pyargs->plugins_size));
@@ -115,18 +116,17 @@ TSDUCKPY bool tspyStartTSProcessor(void* tsp, const tspyTSProcessorArgs* pyargs)
     ts::PluginOptions* current = nullptr;
     for (; it != fields.end(); ++it) {
         if (*it == u"-I") {
-            current = &args.input;
+            current = &input;
             current->clear();
             continue;
         }
         else if (*it == u"-O") {
-            current = &args.output;
+            current = &output;
             current->clear();
             continue;
         }
         else if (*it == u"-P") {
-            args.plugins.resize(args.plugins.size() + 1);
-            current = &args.plugins.back();
+            current = &plugins.emplace_back();
             current->clear();
             continue;
         }
@@ -142,20 +142,15 @@ TSDUCKPY bool tspyStartTSProcessor(void* tsp, const tspyTSProcessorArgs* pyargs)
         }
     }
 
-    // Apply default values when unspecified.
+    // Build the linear chain of plugins. Apply default values when unspecified.
+    args.setLinearChain(input, plugins, output);
     args.applyDefaults(true);
 
     // Debug message.
     if (proc->report().debug()) {
         ts::UString cmd(args.app_name);
         cmd.append(u" ");
-        cmd.append(args.input.toString(ts::PluginType::INPUT));
-        for (const auto& it2 : args.plugins) {
-            cmd.append(u" ");
-            cmd.append(it2.toString(ts::PluginType::PROCESSOR));
-        }
-        cmd.append(u" ");
-        cmd.append(args.output.toString(ts::PluginType::OUTPUT));
+        cmd.append(args.graphToString());
         proc->report().debug(u"starting: %s", cmd);
     }
 

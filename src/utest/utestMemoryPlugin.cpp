@@ -196,8 +196,7 @@ TSUNIT_DEFINE_TEST(All)
     Output output(output_packets);
 
     ts::TSProcessorArgs opt;
-    opt.input = {u"memory", {}};
-    opt.output = {u"memory", {}};
+    opt.setLinearChain({u"memory", {}}, {}, {u"memory", {}});
 
     ts::TSProcessor tsp(log);
     tsp.registerEventHandler(&input, ts::PluginType::INPUT);

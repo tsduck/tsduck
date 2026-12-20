@@ -109,21 +109,19 @@ TSDUCKJNI jboolean JNICALL Java_io_tsduck_TSProcessor_start(JNIEnv* env, jobject
 
     // Get plugins description.
     // Note: The packet processor plugin can be null (no plugin) but the presence of the input and output plugin is required.
-    bool ok = ts::jni::GetPluginOptions(env, jobjectArray(ts::jni::GetObjectField(env, obj, "input", JCS_ARRAY(JCS_STRING))), args.input) &&
-              ts::jni::GetPluginOptions(env, jobjectArray(ts::jni::GetObjectField(env, obj, "output", JCS_ARRAY(JCS_STRING))), args.output) &&
-              ts::jni::GetPluginOptionsVector(env, jobjectArray(ts::jni::GetObjectField(env, obj, "plugins", JCS_ARRAY(JCS_ARRAY(JCS_STRING)))), args.plugins);
+    ts::PluginOptions input;
+    ts::PluginOptions output;
+    ts::PluginOptionsVector plugins;
+    bool ok = ts::jni::GetPluginOptions(env, jobjectArray(ts::jni::GetObjectField(env, obj, "input", JCS_ARRAY(JCS_STRING))), input) &&
+              ts::jni::GetPluginOptions(env, jobjectArray(ts::jni::GetObjectField(env, obj, "output", JCS_ARRAY(JCS_STRING))), output) &&
+              ts::jni::GetPluginOptionsVector(env, jobjectArray(ts::jni::GetObjectField(env, obj, "plugins", JCS_ARRAY(JCS_ARRAY(JCS_STRING)))), plugins);
+    args.setLinearChain(input, plugins, output);
 
     // Debug message.
     if (tsp->report().debug()) {
         ts::UString cmd(args.app_name);
         cmd.append(u" ");
-        cmd.append(args.input.toString(ts::PluginType::INPUT));
-        for (const auto& it : args.plugins) {
-            cmd.append(u" ");
-            cmd.append(it.toString(ts::PluginType::PROCESSOR));
-        }
-        cmd.append(u" ");
-        cmd.append(args.output.toString(ts::PluginType::OUTPUT));
+        cmd.append(args.graphToString());
         tsp->report().debug(u"starting: %s", cmd);
     }
 

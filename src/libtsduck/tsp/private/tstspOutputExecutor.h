@@ -44,9 +44,6 @@ namespace ts::tsp {
         //!
         virtual ~OutputExecutor() override;
 
-        // Overridden methods.
-        virtual size_t pluginIndex() const override;
-
     private:
         OutputPlugin* _output = nullptr;
 

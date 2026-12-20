@@ -6,7 +6,7 @@
 //
 //----------------------------------------------------------------------------
 //
-//  Transport stream processor.
+// Transport stream processor.
 //
 //----------------------------------------------------------------------------
 
@@ -23,7 +23,7 @@ TS_MAIN(MainCode);
 
 
 //----------------------------------------------------------------------------
-//  Command line options
+// Command line options
 //----------------------------------------------------------------------------
 
 namespace {
@@ -44,8 +44,10 @@ namespace {
 }
 
 TSPOptions::TSPOptions(int argc, char *argv[]) :
-    ts::ArgsWithPlugins(0, 1, 0, UNLIMITED_COUNT, 0, 1, u"MPEG transport stream processor using a chain of plugins", u"[tsp-options]")
+    ts::ArgsWithPlugins(0, UNLIMITED_COUNT, 0, UNLIMITED_COUNT, 0, UNLIMITED_COUNT, u"MPEG transport stream processor using a graph of plugins", u"[tsp-options]")
 {
+    allowDispatchPoints(true);
+
     duck.defineArgsForCAS(*this);
     duck.defineArgsForCharset(*this);
     duck.defineArgsForHFBand(*this);
@@ -56,9 +58,15 @@ TSPOptions::TSPOptions(int argc, char *argv[]) :
     log_args.defineArgs(*this);
     tsp_args.defineArgs(*this);
 
+    setIntro(u"Each plugin defines its own set of parameters and options. "
+             u"To get help on a given plugin, use \"tsp [-I|-P|-O] plugin-name --help\".\n\n"
+             u"All dispatch points of a given type, -B or -E, have the same set of options. "
+             u"To get help on dispatch points, use \"tsp [-B|-E] name --help\" where `name` is any dummy string.\n\n"
+             u"The global options for the tsp command are described below.");
+
     option(u"dot");
     help(u"dot",
-         u"Output the top-level plugin chain in Graphviz DOT format and exit. "
+         u"Output the graph of plugins in Graphviz DOT format and exit. "
          u"Plugin options are not included.");
 
     option(u"monitor", 'm', STRING, 0, 1, 0, UNLIMITED_VALUE, true);
@@ -85,35 +93,7 @@ TSPOptions::TSPOptions(int argc, char *argv[]) :
 
 
 //----------------------------------------------------------------------------
-//  Output the top-level plugin chain in Graphviz DOT format.
-//----------------------------------------------------------------------------
-
-namespace {
-    void OutputGraph(const ts::TSProcessorArgs& args)
-    {
-        std::cout << "digraph tsp {" << std::endl
-                  << "    rankdir = LR;" << std::endl
-                  << "    node [shape = box];" << std::endl
-                  << "    input [label = \"Input\\n" << args.input.name.toJSON() << "\"];" << std::endl;
-
-        ts::UString previous(u"input");
-        for (size_t index = 0; index < args.plugins.size(); ++index) {
-            const ts::UString current(ts::UString::Format(u"processor_%d", index));
-            std::cout << "    " << current << " [label = \"Processor " << index << "\\n"
-                      << args.plugins[index].name.toJSON() << "\"];" << std::endl
-                      << "    " << previous << " -> " << current << ";" << std::endl;
-            previous = current;
-        }
-
-        std::cout << "    output [label = \"Output\\n" << args.output.name.toJSON() << "\"];" << std::endl
-                  << "    " << previous << " -> output;" << std::endl
-                  << "}" << std::endl;
-    }
-}
-
-
-//----------------------------------------------------------------------------
-//  Interrupt handler
+// Interrupt handler
 //----------------------------------------------------------------------------
 
 class TSPInterruptHandler: public ts::InterruptHandler
@@ -141,7 +121,7 @@ void TSPInterruptHandler::handleInterrupt()
 
 
 //----------------------------------------------------------------------------
-//  Program main code.
+// Program main code.
 //----------------------------------------------------------------------------
 
 int MainCode(int argc, char *argv[])
@@ -160,7 +140,7 @@ int MainCode(int argc, char *argv[])
 
     // Describing the chain does not load plugins or process transport streams.
     if (opt.dot) {
-        OutputGraph(opt.tsp_args);
+        opt.tsp_args.graphToDot(std::cout);
         return EXIT_SUCCESS;
     }
 

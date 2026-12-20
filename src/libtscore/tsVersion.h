@@ -16,12 +16,12 @@
 //! TSDuck major version.
 //! @ingroup app
 //!
-#define TS_VERSION_MAJOR 3
+#define TS_VERSION_MAJOR 4
 //!
 //! TSDuck minor version.
 //! @ingroup app
 //!
-#define TS_VERSION_MINOR 47
+#define TS_VERSION_MINOR 0
 //!
 //! TSDuck commit number (automatically updated by Git hooks).
 //! @ingroup app

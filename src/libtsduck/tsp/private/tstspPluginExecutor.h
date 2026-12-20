@@ -13,7 +13,7 @@
 
 #pragma once
 #include "tstspPluginThread.h"
-#include "tsRingNode.h"
+#include "tstspStage.h"
 #include "tsTSProcessorArgs.h"
 #include "tsPluginEventHandlerRegistry.h"
 
@@ -22,7 +22,7 @@ namespace ts::tsp {
     //! Execution context of a tsp plugin.
     //! @ingroup libtsduck plugin
     //!
-    class PluginExecutor: public PluginThread, public RingNode
+    class PluginExecutor: public PluginThread, public Stage
     {
         TS_NOBUILD_NOCOPY(PluginExecutor);
     public:
@@ -48,25 +48,32 @@ namespace ts::tsp {
         virtual ~PluginExecutor() override;
 
         //!
-        //! Set the initial state of the buffer for this plugin.
+        //! Set the position of the plugin in the graph of plugins.
         //! Must be executed in synchronous environment, before starting all executor threads.
-        //! @param [in] buffer Address of the packet buffer.
-        //! @param [in] metadata Address of the packet metadata buffer.
-        //! @param [in] pkt_first Starting index of packets area for this plugin.
-        //! @param [in] pkt_cnt Size of packets area for this plugin.
-        //! @param [in] input_end If true, there is no more packet after current ones.
-        //! @param [in] aborted If true, there was a packet processor error, aborted.
-        //! @param [in] bitrate Input bitrate (set by previous packet processor).
-        //! @param [in] br_confidence Confidence level in @a bitrate.
+        //! @param [in] plugin_index Global index of the plugin in the graph.
+        //! @param [in] plugin_count Total number of plugins in the graph.
+        //! @param [in] branch_index Index of the branch which contains the plugin.
+        //! @param [in] branch_count Number of branches in the graph.
+        //! @param [in] index_in_branch Index of the plugin inside its branch.
         //!
-        void initBuffer(PacketBuffer*         buffer,
-                        PacketMetadataBuffer* metadata,
-                        size_t                pkt_first,
-                        size_t                pkt_cnt,
-                        bool                  input_end,
-                        bool                  aborted,
-                        const BitRate&        bitrate,
-                        BitRateConfidence     br_confidence);
+        void setPosition(size_t plugin_index, size_t plugin_count, size_t branch_index, size_t branch_count, size_t index_in_branch);
+
+        // Implementation of Stage virtual methods.
+        virtual void initBuffer(PacketBuffer*         buffer,
+                                PacketMetadataBuffer* metadata,
+                                size_t                pkt_first,
+                                size_t                pkt_cnt,
+                                bool                  input_end,
+                                bool                  aborted,
+                                const BitRate&        bitrate,
+                                BitRateConfidence     br_confidence) override;
+        virtual bool isHead() const override;
+        virtual bool isTail() const override;
+        virtual bool stageStalled() const override;
+        virtual bool stageAborting() const override;
+        virtual void setStageAborting() override;
+        virtual void notifyWork() override;
+        virtual UString stageName() const override;
 
         //!
         //! Inform if all plugins should use defaults for real-time.
@@ -117,33 +124,13 @@ namespace ts::tsp {
         void restart(Report& report);
 
         // Implementation of TSP virtual methods.
+        virtual size_t pluginIndex() const override;
         virtual size_t pluginCount() const override;
         virtual void signalPluginEvent(uint32_t event_code, Object* plugin_data = nullptr) const override;
 
     protected:
         const TSProcessorArgs& _tsp_options;         //!< TSP command line options.
-        PacketBuffer*          _buffer = nullptr;    //!< Description of shared packet buffer.
-        PacketMetadataBuffer*  _metadata = nullptr;  //!< Description of shared packet metadata buffer.
         std::atomic_bool       _suspended = false;   //!< The plugin is suspended / resumed.
-
-        //!
-        //! Pass processed packets to the next packet processor.
-        //!
-        //! This method is invoked by a subclass to indicate that some packets have been
-        //! processed by this plugin executor and shall be passed to the next plugin executor.
-        //!
-        //! If the caller thread is the output processor, the semantic of the operation is
-        //! "these buffers are no longer used and can be reused by the input thread".
-        //!
-        //! @param [in] count Number of packets to pass to next processor.
-        //! @param [in] bitrate Bitrate, as computed by this processor or passed from the previous processor.
-        //! To be passed to next processor.
-        //! @param [in] br_confidence Confidence level in @a bitrate. To be passed to next processor.
-        //! @param [in] input_end If true, this processor will no longer produce packets.
-        //! @param [in] aborted if true, this processor has encountered an error and will cease to accept packets.
-        //! @return True when the processor shall continue, false when it shall stop.
-        //!
-        bool passPackets(size_t count, const BitRate& bitrate, BitRateConfidence br_confidence, bool input_end, bool aborted);
 
         //!
         //! Wait for something to do.
@@ -199,14 +186,6 @@ namespace ts::tsp {
         //!
         void exitStalledState();
 
-        //!
-        //! Mark a range of packets as dropped in the circular buffer. The range may wrap up at the end of the buffer.
-        //! Must be called under the protection of the global mutex.
-        //! @param [in] first Index of the first packet in the buffer.
-        //! @param [in] count Number of packets to mark.
-        //!
-        void markDropped(size_t first, size_t count);
-
     private:
         // Registry of plugin event handlers.
         const PluginEventHandlerRegistry& _handlers;
@@ -215,15 +194,12 @@ namespace ts::tsp {
         class RestartData;
         using RestartDataPtr = std::shared_ptr<RestartData>;
 
-        // The following private data must be accessed exclusively under the protection of the global mutex.
-        // Implementation details: see the file src/docs/developing-plugins.dox.
-        // [*] After initialization, these fields are read/written only in passPackets() and waitWork().
+        // Position in the graph of plugins.
+        size_t _plugin_index = 0;
+        size_t _plugin_count = 0;
+
+        // The following private data must be accessed exclusively under the protection of the branch mutex.
         std::condition_variable_any _to_do {}; // Notify the processor thread to do something.
-        size_t            _pkt_first = 0;      // Starting index of packets area [*]
-        size_t            _pkt_cnt = 0;        // Size of packets area [*]
-        bool              _input_end = false;  // No more packet after current ones [*]
-        BitRate           _bitrate = 0;        // Input bitrate (set by previous plugin) [*]
-        BitRateConfidence _br_confidence = BitRateConfidence::LOW;  // Input bitrate confidence (set by previous plugin) [*]
         std::atomic_bool  _restart = false;    // Restart the plugin asap using _restart_data
         RestartDataPtr    _restart_data {};    // How to restart the plugin
 

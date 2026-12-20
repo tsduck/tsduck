@@ -21,8 +21,7 @@ namespace ts {
 
     // Forward class declarations for private part.
     namespace tsp {
-        class InputExecutor;
-        class OutputExecutor;
+        class Graph;
         class ControlServer;
         class Core;
     }
@@ -30,7 +29,7 @@ namespace ts {
     //!
     //! Core of the TSP Transport Stream Processor.
     //! This class is used by the @a tsp utility.
-    //! It can also be used in other applications to run a chain of plugins.
+    //! It can also be used in other applications to run a graph of plugins.
     //! @ingroup libtsduck plugin
     //!
     class TSDUCKDLL TSProcessor: public PluginEventHandlerRegistry
@@ -82,20 +81,43 @@ namespace ts {
         //!
         void waitForTermination();
 
-    private:
-        // There is one global mutex for protected operations.
-        // The resulting bottleneck of this single mutex is acceptable as long
-        // as all protected operations are fast (pointer update, simple arithmetic).
+        //!
+        //! Switch to another input of a dispatch point.
+        //! @param [in] dispatch Name of the dispatch point.
+        //! @param [in] index Index of the new input in the dispatch point.
+        //! @return True on success, false if the dispatch point or the input index are invalid.
+        //!
+        bool switchInput(const UString& dispatch, size_t index);
 
-        Report&               _report;                     // Common log object.
-        TSProcessorArgs       _tsp_options {};             // TS processing options.
-        std::shared_ptr<tsp::Core> _core {};               // TS process core API.
-        std::atomic_bool      _terminating = false;        // In the process of terminating everything.
-        tsp::InputExecutor*   _input = nullptr;            // Input processor execution thread.
-        tsp::OutputExecutor*  _output = nullptr;           // Output processor execution thread.
-        tsp::ControlServer*   _control = nullptr;          // TSP control command server thread.
-        PacketBuffer*         _packet_buffer = nullptr;    // Global TS packet buffer.
-        PacketMetadataBuffer* _metadata_buffer = nullptr;  // Global packet metabata buffer.
+        //!
+        //! Switch to the next input of a dispatch point.
+        //! @param [in] dispatch Name of the dispatch point.
+        //! @return True on success, false if the dispatch point is invalid.
+        //!
+        bool nextInput(const UString& dispatch);
+
+        //!
+        //! Switch to the previous input of a dispatch point.
+        //! @param [in] dispatch Name of the dispatch point.
+        //! @return True on success, false if the dispatch point is invalid.
+        //!
+        bool previousInput(const UString& dispatch);
+
+        //!
+        //! Get the current input of a dispatch point.
+        //! @param [in] dispatch Name of the dispatch point.
+        //! @return Index of the current input, NPOS if the dispatch point is invalid.
+        //!
+        size_t currentInput(const UString& dispatch);
+
+    private:
+        Report&                    _report;               // Common log object.
+        TSProcessorArgs            _tsp_options {};       // TS processing options.
+        std::shared_ptr<tsp::Core> _core {};              // TS process core API.
+        std::recursive_mutex       _mutex {};             // Protect the state of the TS processor.
+        std::atomic_bool           _terminating = false;  // In the process of terminating everything.
+        tsp::Graph*                _graph = nullptr;      // Graph of plugins.
+        tsp::ControlServer*        _control = nullptr;    // TSP control command server thread.
 
         // Deallocate and cleanup internal resources.
         void cleanupInternal();

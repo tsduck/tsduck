@@ -13,9 +13,7 @@
 
 #pragma once
 #include "tsTSProcessorArgs.h"
-#include "tstspInputExecutor.h"
-#include "tstspProcessorExecutor.h"
-#include "tstspOutputExecutor.h"
+#include "tstspGraph.h"
 #include "tsTSPControlCommand.h"
 #include "tsThread.h"
 #include "tsTLSServer.h"
@@ -34,9 +32,9 @@ namespace ts::tsp {
         //! Constructor.
         //! @param [in] core Shared pointer to the transport stream processor internal core API.
         //! @param [in] tsp_options Command line options for tsp.
-        //! @param [in] input Input plugin executor (start of plugin chain).
+        //! @param [in] graph Graph of plugins.
         //!
-        ControlServer(const std::shared_ptr<tsp::Core>& core, TSProcessorArgs& tsp_options, InputExecutor* input);
+        ControlServer(const std::shared_ptr<tsp::Core>& core, TSProcessorArgs& tsp_options, Graph* graph);
 
         //!
         //! Destructor.
@@ -64,9 +62,8 @@ namespace ts::tsp {
         TCPServer         _tcp_server {&_log};
         TLSServer         _tls_server {&_log, _tsp_options.control};
         TLSConnection     _tls_client {&_log, _tsp_options.control};
-        InputExecutor*    _input = nullptr;
-        OutputExecutor*   _output = nullptr;
-        std::vector<ProcessorExecutor*> _plugins {};  // Packet processing plugins
+        Graph*            _graph = nullptr;
+        std::vector<PluginExecutor*> _plugins {};  // All plugins, indexed by global plugin index.
 
         // Implementation of Thread.
         virtual void main() override;
@@ -75,7 +72,7 @@ namespace ts::tsp {
         CommandStatus executeExit(const UString&, Args&);
         CommandStatus executeSetLog(const UString&, Args&);
         CommandStatus executeList(const UString&, Args&);
-        void listOnePlugin(size_t index, UChar type, PluginExecutor* plugin, Report& report);
+        void listOnePlugin(size_t index, PluginExecutor* plugin, Report& report);
         CommandStatus executeSuspend(const UString&, Args&);
         CommandStatus executeResume(const UString&, Args&);
         CommandStatus executeSuspendResume(bool state, Args&);

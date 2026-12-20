@@ -17,32 +17,17 @@
 ts::tsp::ProcessorExecutor::ProcessorExecutor(const std::shared_ptr<tsp::Core>& core,
                                               const TSProcessorArgs& tsp_options,
                                               const PluginEventHandlerRegistry& handlers,
-                                              size_t plugin_index,
+                                              const PluginOptions& plugin_options,
                                               const ThreadAttributes& attributes) :
 
-    PluginExecutor(core, tsp_options, handlers, PluginType::PROCESSOR, tsp_options.plugins[plugin_index], attributes),
-    _processor(dynamic_cast<ProcessorPlugin*>(PluginThread::plugin())),
-    _plugin_index(1 + plugin_index) // include first input plugin in the count
+    PluginExecutor(core, tsp_options, handlers, PluginType::PROCESSOR, plugin_options, attributes),
+    _processor(dynamic_cast<ProcessorPlugin*>(PluginThread::plugin()))
 {
-    if (_tsp_options.log_plugin_index) {
-        // Make sure that plugins display their index.
-        setLogName(UString::Format(u"%s[%d]", pluginName(), _plugin_index));
-    }
 }
 
 ts::tsp::ProcessorExecutor::~ProcessorExecutor()
 {
     waitForTermination();
-}
-
-
-//----------------------------------------------------------------------------
-// Implementation of TSP: return the packet index in the chain.
-//----------------------------------------------------------------------------
-
-size_t ts::tsp::ProcessorExecutor::pluginIndex() const
-{
-    return _plugin_index;
 }
 
 

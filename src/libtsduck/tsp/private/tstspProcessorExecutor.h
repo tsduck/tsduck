@@ -30,12 +30,13 @@ namespace ts::tsp {
         //! @param [in] core Shared pointer to the transport stream processor internal core API.
         //! @param [in] tsp_options Command line options for tsp.
         //! @param [in] handlers Registry of event handlers.
+        //! @param [in] plugin_options Command line options for this plugin.
         //! @param [in] attributes Creation attributes for the thread executing this plugin.
         //!
         ProcessorExecutor(const std::shared_ptr<tsp::Core>& core,
                           const TSProcessorArgs& tsp_options,
                           const PluginEventHandlerRegistry& handlers,
-                          size_t plugin_index,
+                          const PluginOptions& plugin_options,
                           const ThreadAttributes& attributes);
 
         //!
@@ -43,12 +44,8 @@ namespace ts::tsp {
         //!
         virtual ~ProcessorExecutor() override;
 
-        // Overridden methods.
-        virtual size_t pluginIndex() const override;
-
     private:
         ProcessorPlugin* _processor = nullptr;
-        const size_t _plugin_index;
 
         // Inherited from Thread
         virtual void main() override;

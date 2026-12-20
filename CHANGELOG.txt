@@ -2,10 +2,13 @@ TSDUCK CHANGE LOG AND RELEASE NOTES
 
 -------------------------------------------------------------------------------
 
-VERSION 3.47-5004 (December 2026)
+VERSION 4.0-5006 (December 2026)
 
 [IMP] Improvements on existing commands and plugins:
 
+  * With command "tsp",  plugins can now be organized in graphs,  with dispatch
+    points and branches. With TSDuck version 3.x, the plugins were limited to a
+    linear chain.
   * New options in existing commands and plugins:
     - Option --drop-on-stalled-plugin in "tsp".
     - Options --multiple, --restart-delay in output plugin "rist".

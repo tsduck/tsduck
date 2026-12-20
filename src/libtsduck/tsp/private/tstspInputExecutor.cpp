@@ -27,11 +27,6 @@ ts::tsp::InputExecutor::InputExecutor(const std::shared_ptr<tsp::Core>& core,
     _pcr_analyzer(MIN_ANALYZE_PID, MIN_ANALYZE_PCR),
     _watchdog(this, _tsp_options.receive_timeout, 0, *this)
 {
-    if (_tsp_options.log_plugin_index) {
-        // Make sure that plugins display their index. Input plugin is always at index 0.
-        setLogName(UString::Format(u"%s[0]", pluginName()));
-    }
-
     // Configure PTS/DTS analyze
     _dts_analyzer.resetAndUseDTS(MIN_ANALYZE_PID, MIN_ANALYZE_DTS);
 
@@ -52,14 +47,16 @@ ts::tsp::InputExecutor::~InputExecutor()
 // Initializes the buffer for all plugin executors.
 //----------------------------------------------------------------------------
 
-bool ts::tsp::InputExecutor::initAllBuffers(PacketBuffer* buffer, PacketMetadataBuffer* metadata)
+bool ts::tsp::InputExecutor::preload(size_t& pkt_read, BitRate& init_bitrate, BitRateConfidence& init_confidence)
 {
-    // Pre-declare buffer for input plugin.
-    initBuffer(buffer, metadata, 0, buffer->count(), false, false, 0, BitRateConfidence::LOW);
+    // The input plugin owns the complete buffer, starting at index 0.
+    assert(_buffer != nullptr);
+    assert(_pkt_first == 0);
+    assert(_pkt_cnt == _buffer->count());
 
     // Pre-load half of the buffer (the default) with packets from the input device.
-    const size_t init_packets = _tsp_options.init_input_pkt == 0 ? buffer->count() / 2 : std::min(_tsp_options.init_input_pkt, buffer->count());
-    const size_t pkt_read = receiveAndStuff(0, init_packets);
+    const size_t init_packets = _tsp_options.init_input_pkt == 0 ? _buffer->count() / 2 : std::min(_tsp_options.init_input_pkt, _buffer->count());
+    pkt_read = receiveAndStuff(0, init_packets);
 
     if (pkt_read == 0) {
         debug(u"no initial packet read");
@@ -69,8 +66,8 @@ bool ts::tsp::InputExecutor::initAllBuffers(PacketBuffer* buffer, PacketMetadata
     debug(u"initial buffer load: %'d packets, %'d bytes", pkt_read, pkt_read * PKT_SIZE);
 
     // Try to evaluate the initial input bitrate.
-    BitRate init_bitrate = 0;
-    BitRateConfidence init_confidence = BitRateConfidence::LOW;
+    init_bitrate = 0;
+    init_confidence = BitRateConfidence::LOW;
     getBitrate(init_bitrate, init_confidence);
 
     if (init_bitrate == 0) {
@@ -79,20 +76,6 @@ bool ts::tsp::InputExecutor::initAllBuffers(PacketBuffer* buffer, PacketMetadata
     else {
         verbose(u"initial input bitrate is %'d b/s", init_bitrate);
     }
-
-    // Indicate that the loaded packets are now available to the next packet processor.
-    PluginExecutor* next = ringNext<PluginExecutor>();
-    next->initBuffer(buffer, metadata, 0, pkt_read, pkt_read == 0, pkt_read == 0, init_bitrate, init_confidence);
-
-    // The rest of the buffer belongs to this input processor for reading additional packets.
-    initBuffer(buffer, metadata, pkt_read % buffer->count(), buffer->count() - pkt_read, pkt_read == 0, pkt_read == 0, init_bitrate, init_confidence);
-
-    // All other processors have an implicit empty buffer (_pkt_first and _pkt_cnt are zero).
-    // Propagate initial input bitrate to all processors
-    while ((next = next->ringNext<PluginExecutor>()) != this) {
-        next->initBuffer(buffer, metadata, 0, 0, pkt_read == 0, pkt_read == 0, init_bitrate, init_confidence);
-    }
-
     return true;
 }
 
@@ -134,17 +117,6 @@ void ts::tsp::InputExecutor::getBitrate(BitRate& bitrate, BitRateConfidence& con
         bitrate = _use_dts_analyzer ? _dts_analyzer.bitrate188() : 0;
         confidence = BitRateConfidence::PCR_CONTINUOUS;
     }
-}
-
-
-//----------------------------------------------------------------------------
-// Implementation of TSP: return the packet index in the chain.
-//----------------------------------------------------------------------------
-
-size_t ts::tsp::InputExecutor::pluginIndex() const
-{
-    // An input plugin is always first.
-    return 0;
 }
 
 

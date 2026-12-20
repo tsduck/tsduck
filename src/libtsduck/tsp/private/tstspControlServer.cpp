@@ -20,29 +20,16 @@
 // Constructor and destructor.
 //----------------------------------------------------------------------------
 
-ts::tsp::ControlServer::ControlServer(const std::shared_ptr<tsp::Core>& core, TSProcessorArgs& tsp_options, InputExecutor* input) :
+ts::tsp::ControlServer::ControlServer(const std::shared_ptr<tsp::Core>& core, TSProcessorArgs& tsp_options, Graph* graph) :
     _core(core),
     _tsp_options(tsp_options),
     _log(_core->report().maxSeverity(), u"control commands: ", &_core->report()),
-    _input(input)
+    _graph(graph)
 {
-    // Locate output plugin, count packet processor plugins.
-    if (_input != nullptr) {
-        std::lock_guard<std::recursive_mutex> lock(_core->globalMutex());
-
-        // The output plugin "precedes" the input plugin in the ring.
-        _output = _input->ringPrevious<OutputExecutor>();
-        assert(_output != nullptr);
-
-        // Loop on all plugins between inputs and outputs
-        PluginExecutor* proc = _input;
-        while ((proc = proc->ringNext<PluginExecutor>()) != _output) {
-            ProcessorExecutor* pe = dynamic_cast<ProcessorExecutor*>(proc);
-            assert(pe != nullptr);
-            _plugins.push_back(pe);
-        }
+    if (_graph != nullptr) {
+        _plugins = _graph->plugins();
     }
-    _log.debug(u"found %d packet processor plugins", _plugins.size());
+    _log.debug(u"found %d plugins", _plugins.size());
 
     // Register command handlers.
     _reference.setCommandLineHandler(this, &ControlServer::executeExit, u"exit");
@@ -274,10 +261,9 @@ ts::CommandStatus ts::tsp::ControlServer::executeExit(const UString& command, Ar
         _log.info(u"exit requested by remote tspcontrol command");
         // Place all threads in "aborted" state so that each thread will see its
         // successor as aborted. Notify all threads that something happened.
-        PluginExecutor* proc = _input;
-        do {
-            proc->setAbort();
-        } while ((proc = proc->ringNext<PluginExecutor>()) != _input);
+        if (_graph != nullptr) {
+            _graph->abort();
+        }
     }
     return CommandStatus::SUCCESS;
 }
@@ -297,10 +283,9 @@ ts::CommandStatus ts::tsp::ControlServer::executeSetLog(const UString& command, 
 
     // Also set the log severity on each individual plugin.
     std::lock_guard<std::recursive_mutex> lock(_core->globalMutex());
-    PluginExecutor* proc = _input;
-    do {
+    for (auto proc : _plugins) {
         proc->plugin()->setMaxSeverity(level);
-    } while ((proc = proc->ringNext<ts::tsp::PluginExecutor>()) != _input);
+    }
 
     return CommandStatus::SUCCESS;
 }
@@ -318,12 +303,14 @@ ts::CommandStatus ts::tsp::ControlServer::executeList(const UString& command, Ar
         args.info(u"");
     }
 
-    listOnePlugin(0, u'I', _input, args);
-    size_t index = 1;
     for (size_t i = 0; i < _plugins.size(); ++i) {
-        listOnePlugin(index++, u'P', _plugins[i], args);
+        listOnePlugin(i, _plugins[i], args);
     }
-    listOnePlugin(index, u'O', _output, args);
+    if (_graph != nullptr) {
+        for (auto dp : _graph->dispatches()) {
+            args.info(u"dispatch %s: %d inputs (current: %d), %d outputs", dp->name(), dp->inputs().size(), dp->currentInput(), dp->outputs().size());
+        }
+    }
 
     if (args.verbose()) {
         args.info(u"");
@@ -331,10 +318,12 @@ ts::CommandStatus ts::tsp::ControlServer::executeList(const UString& command, Ar
     return CommandStatus::SUCCESS;
 }
 
-void ts::tsp::ControlServer::listOnePlugin(size_t index, UChar type, PluginExecutor* plugin, Report& report)
+void ts::tsp::ControlServer::listOnePlugin(size_t index, PluginExecutor* plugin, Report& report)
 {
     const bool verbose = report.verbose();
     const bool suspended = plugin->getSuspended();
+    const PluginType ptype = plugin->plugin()->type();
+    const UChar type = ptype == PluginType::INPUT ? u'I' : (ptype == PluginType::OUTPUT ? u'O' : u'P');
     report.info(u"%2d: %s-%c %s",
                 index,
                 verbose && suspended ? u"(suspended) " : u"",
@@ -360,19 +349,16 @@ ts::CommandStatus ts::tsp::ControlServer::executeResume(const UString& command, 
 ts::CommandStatus ts::tsp::ControlServer::executeSuspendResume(bool state, Args& args)
 {
     const size_t index = args.intValue<size_t>(u"");
-    if (index > 0 && index <= _plugins.size()) {
-        _plugins[index-1]->setSuspended(state);
+    if (index >= _plugins.size()) {
+        args.error(u"invalid plugin index %d, specify 0 to %d", index, _plugins.size() - 1);
+        return CommandStatus::ERROR;
     }
-    else if (index == _plugins.size() + 1) {
-        _output->setSuspended(state);
-    }
-    else if (index == 0) {
-        args.error(u"cannot suspend/resume the input plugin");
+    else if (_plugins[index]->plugin()->type() == PluginType::INPUT) {
+        args.error(u"cannot suspend/resume an input plugin");
         return CommandStatus::ERROR;
     }
     else {
-        args.error(u"invalid plugin index %d, specify 1 to %d", index, _plugins.size() + 1);
-        return CommandStatus::ERROR;
+        _plugins[index]->setSuspended(state);
     }
     return CommandStatus::SUCCESS;
 }
@@ -388,7 +374,7 @@ ts::CommandStatus ts::tsp::ControlServer::executeRestart(const UString& command,
     UStringVector params;
     args.getValues(params);
     size_t index = 0;
-    if (params.empty() || !params[0].toInteger(index) || index > _plugins.size() + 1) {
+    if (params.empty() || !params[0].toInteger(index) || index >= _plugins.size()) {
         args.error(u"invalid plugin index");
         return CommandStatus::ERROR;
     }
@@ -404,16 +390,7 @@ ts::CommandStatus ts::tsp::ControlServer::executeRestart(const UString& command,
     }
 
     // Get the target plugin.
-    PluginExecutor* plugin = nullptr;
-    if (index == 0) {
-        plugin = _input;
-    }
-    else if (index <= _plugins.size()) {
-        plugin = _plugins[index-1];
-    }
-    else {
-        plugin = _output;
-    }
+    PluginExecutor* plugin = _plugins[index];
 
     // Restart the plugin.
     if (same) {

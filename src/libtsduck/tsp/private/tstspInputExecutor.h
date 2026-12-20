@@ -47,22 +47,20 @@ namespace ts::tsp {
         virtual ~InputExecutor() override;
 
         //!
-        //! Initializes the packet buffer for all plugin executors, starting at this input executor.
+        //! Preload the packet buffer of the branch with initial data and evaluate the initial bitrate.
         //!
-        //! The buffer is pre-loaded with initial data.
-        //! The initial bitrate is evaluated.
-        //! The buffer is propagated to all executors.
+        //! The buffer of the branch must have been initialized with Branch::initEmpty() first.
+        //! The packets are loaded at the beginning of the buffer. The caller shall then call
+        //! Branch::initPreloaded() to propagate the buffer state to all stages in the branch.
         //!
         //! Must be executed in synchronous environment, before starting all executor threads.
         //!
-        //! @param [out] buffer Packet buffer address.
-        //! @param [out] metadata Address of the packet metadata buffer.
+        //! @param [out] pkt_read Number of preloaded packets.
+        //! @param [out] bitrate Initial bitrate.
+        //! @param [out] br_confidence Confidence level in @a bitrate.
         //! @return True on success, false on error.
         //!
-        bool initAllBuffers(PacketBuffer* buffer, PacketMetadataBuffer* metadata);
-
-        // Overridden methods.
-        virtual size_t pluginIndex() const override;
+        bool preload(size_t& pkt_read, BitRate& bitrate, BitRateConfidence& br_confidence);
 
     private:
         InputPlugin*   _input = nullptr;           // Plugin API

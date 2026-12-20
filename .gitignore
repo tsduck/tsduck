@@ -38,6 +38,7 @@ ipch
 .kdbgrc.*
 *.ko
 *.lib
+*.local.*
 *.log
 *.ncb
 *.o

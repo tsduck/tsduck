@@ -116,6 +116,27 @@ namespace ts {
         virtual size_t pluginCount() const = 0;
 
         //!
+        //! Get the index of the branch which contains the plugin in the graph of plugins.
+        //! In a simple linear chain of plugins, there is only one branch and this is always zero.
+        //! @return The index of the branch which contains the plugin.
+        //!
+        size_t branchIndex() const { return _branch_index; }
+
+        //!
+        //! Get the number of branches in the graph of plugins.
+        //! In a simple linear chain of plugins, this is always one.
+        //! @return The number of branches in the graph of plugins.
+        //!
+        size_t branchCount() const { return _branch_count; }
+
+        //!
+        //! Get the index of the plugin inside its branch in the graph of plugins.
+        //! In a simple linear chain of plugins, this is the same as pluginIndex().
+        //! @return The index of the plugin inside its branch.
+        //!
+        size_t pluginIndexInBranch() const { return _plugin_index_in_branch; }
+
+        //!
         //! Get total number of packets previously processed in the plugin object.
         //! For input and output plugins, this is the number of successfully read or written packets.
         //! For processor plugins, this is the number of packets which were submitted to the plugin
@@ -229,13 +250,16 @@ namespace ts {
         virtual ~TSP() override;
 
     protected:
-        std::shared_ptr<tsp::Core> _core;            //!< Pointer to the transport stream processor core API.
-        bool              _use_realtime = false;     //!< The plugin should use realtime defaults.
-        BitRate           _tsp_bitrate = 0;          //!< TSP input bitrate.
+        std::shared_ptr<tsp::Core> _core;               //!< Pointer to the transport stream processor core API.
+        bool              _use_realtime = false;        //!< The plugin should use realtime defaults.
+        BitRate           _tsp_bitrate = 0;             //!< TSP input bitrate.
         BitRateConfidence _tsp_bitrate_confidence = BitRateConfidence::LOW;  //!< TSP input bitrate confidence.
         cn::milliseconds  _tsp_timeout = cn::milliseconds(-1);  //!< Timeout when waiting for packets, infinite if negative.
-        std::atomic_bool  _tsp_aborting = false;     //!< TSP is currently aborting.
-        std::atomic_bool  _stalled = false;          //!< The plugin is stalled and packets should be dropped.
+        std::atomic_bool  _tsp_aborting = false;        //!< TSP is currently aborting.
+        std::atomic_bool  _stalled = false;             //!< The plugin is stalled and packets should be dropped.
+        size_t            _branch_index = 0;            //!< Index of the branch which contains the plugin.
+        size_t            _branch_count = 1;            //!< Number of branches in the graph of plugins.
+        size_t            _plugin_index_in_branch = 0;  //!< Index of the plugin inside its branch.
 
         //!
         //! Constructor for subclasses.

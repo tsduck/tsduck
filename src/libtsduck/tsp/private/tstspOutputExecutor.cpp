@@ -23,26 +23,11 @@ ts::tsp::OutputExecutor::OutputExecutor(const std::shared_ptr<tsp::Core>& core,
     PluginExecutor(core, tsp_options, handlers, PluginType::OUTPUT, plugin_options, attributes),
     _output(dynamic_cast<OutputPlugin*>(PluginThread::plugin()))
 {
-    if (_tsp_options.log_plugin_index) {
-        // Make sure that plugins display their index. Output plugin is always last.
-        setLogName(UString::Format(u"%s[%d]", pluginName(), _tsp_options.plugins.size() + 1));
-    }
 }
 
 ts::tsp::OutputExecutor::~OutputExecutor()
 {
     waitForTermination();
-}
-
-
-//----------------------------------------------------------------------------
-// Implementation of TSP: return the packet index in the chain.
-//----------------------------------------------------------------------------
-
-size_t ts::tsp::OutputExecutor::pluginIndex() const
-{
-    // An input plugin is always last.
-    return pluginCount() - 1;
 }
 
 

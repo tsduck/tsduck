@@ -44,8 +44,71 @@ ts::tsp::PluginExecutor::~PluginExecutor()
 
 size_t ts::tsp::PluginExecutor::pluginCount() const
 {
-    // Input plugin, all processor plugins, output plugin.
-    return _tsp_options.plugins.size() + 2;
+    return _plugin_count;
+}
+
+size_t ts::tsp::PluginExecutor::pluginIndex() const
+{
+    return _plugin_index;
+}
+
+
+//----------------------------------------------------------------------------
+// Set the position of the plugin in the graph of plugins.
+//----------------------------------------------------------------------------
+
+void ts::tsp::PluginExecutor::setPosition(size_t plugin_index, size_t plugin_count, size_t branch_index, size_t branch_count, size_t index_in_branch)
+{
+    _plugin_index = plugin_index;
+    _plugin_count = plugin_count;
+    _branch_index = branch_index;
+    _branch_count = branch_count;
+    _plugin_index_in_branch = index_in_branch;
+
+    if (_tsp_options.log_plugin_index) {
+        // Make sure that plugins display their index.
+        setLogName(UString::Format(u"%s[%d]", pluginName(), _plugin_index));
+    }
+}
+
+
+//----------------------------------------------------------------------------
+// Implementation of Stage.
+//----------------------------------------------------------------------------
+
+bool ts::tsp::PluginExecutor::isHead() const
+{
+    return plugin() != nullptr && plugin()->type() == PluginType::INPUT;
+}
+
+bool ts::tsp::PluginExecutor::isTail() const
+{
+    return plugin() != nullptr && plugin()->type() == PluginType::OUTPUT;
+}
+
+bool ts::tsp::PluginExecutor::stageStalled() const
+{
+    return _stalled;
+}
+
+bool ts::tsp::PluginExecutor::stageAborting() const
+{
+    return _tsp_aborting;
+}
+
+void ts::tsp::PluginExecutor::setStageAborting()
+{
+    _tsp_aborting = true;
+}
+
+void ts::tsp::PluginExecutor::notifyWork()
+{
+    _to_do.notify_one();
+}
+
+ts::UString ts::tsp::PluginExecutor::stageName() const
+{
+    return pluginName();
 }
 
 
@@ -68,9 +131,9 @@ void ts::tsp::PluginExecutor::setAbort()
 {
     // Mark the plugin as aborted and notify previous plugin to propagate abort backward.
     {
-        std::lock_guard<std::recursive_mutex> lock(_core->globalMutex());
+        std::lock_guard<std::recursive_mutex> lock(branchMutex());
         _tsp_aborting = true;
-        ringPrevious<PluginExecutor>()->_to_do.notify_one();
+        ringPrevious<Stage>()->notifyWork();
     }
 
     // Abort current operation if blocked on something.
@@ -107,100 +170,10 @@ void ts::tsp::PluginExecutor::initBuffer(PacketBuffer*         buffer,
 {
     log(10, u"initBuffer(..., pkt_first = %'d, pkt_cnt = %'d, input_end = %s, aborted = %s, bitrate = %'d)", pkt_first, pkt_cnt, input_end, aborted, bitrate);
 
-    _buffer = buffer;
-    _metadata = metadata;
-    _pkt_first = pkt_first;
-    _pkt_cnt = pkt_cnt;
-    _input_end = input_end;
+    Stage::initBuffer(buffer, metadata, pkt_first, pkt_cnt, input_end, aborted, bitrate, br_confidence);
     _tsp_aborting = aborted;
-    _bitrate = bitrate;
-    _br_confidence = br_confidence;
     _tsp_bitrate = bitrate;
     _tsp_bitrate_confidence = br_confidence;
-}
-
-
-//----------------------------------------------------------------------------
-// Signal that the specified number of packets have been processed.
-//----------------------------------------------------------------------------
-
-bool ts::tsp::PluginExecutor::passPackets(size_t count, const BitRate& bitrate, BitRateConfidence br_confidence, bool input_end, bool aborted)
-{
-    log(10, u"passPackets(count = %'d, bitrate = %'d, input_end = %s, aborted = %s)", count, bitrate, input_end, aborted);
-
-    // We access data under the protection of the global mutex.
-    std::lock_guard<std::recursive_mutex> lock(_core->globalMutex());
-
-    // Update our buffer: we remove the first 'count' packets from the beginning of our slice of the buffer.
-    assert(count <= _pkt_cnt);
-    _pkt_first = (_pkt_first + count) % _buffer->count();
-    _pkt_cnt -= count;
-
-    // Pass the packet to the next plugin. It the next plugin is in a stalled state, then drop the passed
-    // packets and loop to the next plugin, until a non-stalled plugin is found. Note that the input plugin
-    // can never be stalled. Therefore, we will stop the loop after the output plugin, at worst.
-    PluginExecutor* previous = this;
-    PluginExecutor* next = this;
-    bool is_stalled = false;
-    bool marked_dropped = false;
-    do {
-        next = next->ringNext<PluginExecutor>();
-        is_stalled = next->isStalled();
-
-        // Update next processor's buffer.
-        if (is_stalled) {
-            // Next plugin is stalled: its buffer must be empty.
-            assert(next->_pkt_cnt == 0);
-            assert(next->plugin()->type() != PluginType::INPUT);
-            // Mark all passed packets as dropped. Do it only once if we loop over several stalled plugins.
-            // The passed packets may wrap up at the end of the circular buffer.
-            if (!marked_dropped) {
-                markDropped(next->_pkt_first, count);
-                marked_dropped = true;
-            }
-            // Move the buffer of the stalled plugin after the dropped packets. This slice of buffer remains empty.
-            next->_pkt_first = (next->_pkt_first + count) % _buffer->count();
-        }
-        else {
-            // Normal case: add 'count' packets at the end of the slice of the buffer for the next plugin.
-            next->_pkt_cnt += count;
-        }
-
-        // Propagate bitrate and end of input flag to next plugin.
-        // Never propagate them to the input plugin (when looping over a stalled output plugin),
-        // like the output plugin does in the normal case.
-        if (next->plugin()->type() != PluginType::INPUT) {
-            next->_bitrate = bitrate;
-            next->_br_confidence = br_confidence;
-            next->_input_end = next->_input_end || input_end;
-        }
-
-        // Force to abort a plugin executor when the next one is aborting. Already done in waitWork() but force immediately.
-        // Don't do that if next plugin is input because there is no propagation of packets from output back to input.
-        if (next->plugin()->type() != PluginType::INPUT) {
-            aborted = aborted || next->_tsp_aborting;
-            if (aborted) {
-                previous->_tsp_aborting = true; // std::atomic_bool in TSP superclass
-                previous->_to_do.notify_one();
-            }
-        }
-
-        // Wake the next plugin executor when there is some new input data or end of input.
-        if (aborted || count > 0 || input_end) {
-            next->_to_do.notify_one();
-        }
-
-        previous = next;
-    } while (is_stalled);
-
-    // Wake the previous processor when we abort (propagate abort conditions backward).
-    if (aborted) {
-        _tsp_aborting = true; // std::atomic_bool in TSP superclass
-        ringPrevious<PluginExecutor>()->_to_do.notify_one();
-    }
-
-    // Return false when the current processor shall stop.
-    return !input_end && !aborted;
 }
 
 
@@ -220,14 +193,14 @@ void ts::tsp::PluginExecutor::waitWork(size_t min_pkt_cnt, size_t& pkt_first, si
         min_pkt_cnt = _buffer->count();
     }
 
-    // We access data under the protection of the global mutex.
-    std::unique_lock<std::recursive_mutex> lock(_core->globalMutex());
+    // We access data under the protection of the branch mutex.
+    std::unique_lock<std::recursive_mutex> lock(branchMutex());
 
-    PluginExecutor* next = ringNext<PluginExecutor>();
+    Stage* next = ringNext<Stage>();
     timeout = false;
 
     // Loop until enough packets are available (or some error condition).
-    while (_pkt_cnt < min_pkt_cnt && !_input_end && !timeout && !next->_tsp_aborting && !_restart) {
+    while (_pkt_cnt < min_pkt_cnt && !_input_end && !timeout && !next->stageAborting() && !_restart) {
         // If packet area for this processor is empty, wait for some packet.
         // The mutex is implicitely released, we wait for the condition
         // '_to_do' and, once we get it, implicitely relock the mutex.
@@ -263,9 +236,9 @@ void ts::tsp::PluginExecutor::waitWork(size_t min_pkt_cnt, size_t& pkt_first, si
     input_end = _input_end && pkt_cnt == _pkt_cnt;
 
     // Force to abort our processor when the next one is aborting.
-    // Don't do that if current is output and next is input because
-    // there is no propagation of packets from output back to input.
-    aborted = plugin()->type() != PluginType::OUTPUT && next->_tsp_aborting;
+    // Don't do that if current is the tail of the branch and next is the head because
+    // there is no propagation of packets from tail back to head.
+    aborted = !isTail() && next->stageAborting();
 
     log(10, u"waitWork(min_pkt_cnt = %'d, pkt_first = %'d, pkt_cnt = %'d, bitrate = %'d, input_end = %s, aborted = %s, timeout = %s)",
         min_pkt_cnt, pkt_first, pkt_cnt, bitrate, input_end, aborted, timeout);
@@ -278,8 +251,8 @@ void ts::tsp::PluginExecutor::waitWork(size_t min_pkt_cnt, size_t& pkt_first, si
 
 void ts::tsp::PluginExecutor::enterStalledState()
 {
-    // We access global data under the protection of the global mutex.
-    std::lock_guard<std::recursive_mutex> lock(_core->globalMutex());
+    // We access global data under the protection of the branch mutex.
+    std::lock_guard<std::recursive_mutex> lock(branchMutex());
 
     // Declare the plugin as stalled under the protection of the global mutex. All other threads
     // check the stalled state of a plugin under the same mutex. Therefore, the stalled state
@@ -312,27 +285,11 @@ void ts::tsp::PluginExecutor::enterStalledState()
 void ts::tsp::PluginExecutor::exitStalledState()
 {
     if (_stalled) {
-        std::lock_guard<std::recursive_mutex> lock(_core->globalMutex());
+        std::lock_guard<std::recursive_mutex> lock(branchMutex());
         debug(u"exiting stalled state");
         // While we were stalled, our slice of buffer remained empty.
         assert(_pkt_cnt == 0);
         _stalled = false;
-    }
-}
-
-
-//----------------------------------------------------------------------------
-// Mark a range of packets as dropped in the circular buffer.
-// Must be called under the protection of the global mutex.
-//----------------------------------------------------------------------------
-
-void ts::tsp::PluginExecutor::markDropped(size_t first, size_t count)
-{
-    assert(count <= _buffer->count());
-    TSPacket* const base = _buffer->base();
-    const size_t size = _buffer->count();
-    for (size_t i = 0; i < count; ++i) {
-        base[(first + i) % size].b[0] = 0;
     }
 }
 
@@ -365,10 +322,10 @@ void ts::tsp::PluginExecutor::restart(const UStringVector& params, Report& repor
 
 void ts::tsp::PluginExecutor::restart(const RestartDataPtr& rd)
 {
-    // Acquire the global mutex to modify global data.
-    // To avoid deadlocks, always acquire the global mutex first, then a RestartData mutex.
+    // Acquire the branch mutex to modify shared data.
+    // To avoid deadlocks, always acquire the branch mutex first, then a RestartData mutex.
     {
-        std::lock_guard<std::recursive_mutex> lock1(_core->globalMutex());
+        std::lock_guard<std::recursive_mutex> lock1(branchMutex());
 
         // If there was a previous pending restart operation, cancel it.
         if (_restart_data != nullptr) {
@@ -405,11 +362,11 @@ bool ts::tsp::PluginExecutor::processPendingRestart(bool& restarted)
         return true;
     }
 
-    // Run under the protection of the global mutex.
-    // To avoid deadlocks, always acquire the global mutex first, then a RestartData mutex.
-    // Need improvement: the global mutex remains locked during the complete restart operation.
+    // Run under the protection of the branch mutex.
+    // To avoid deadlocks, always acquire the branch mutex first, then a RestartData mutex.
+    // Need improvement: the branch mutex remains locked during the complete restart operation.
     // This is probably too long but some serious investigation is required before fixing this.
-    std::lock_guard<std::recursive_mutex> lock1(_core->globalMutex());
+    std::lock_guard<std::recursive_mutex> lock1(branchMutex());
 
     // If there is no pending restart, immediate success.
     if (!_restart || _restart_data == nullptr) {

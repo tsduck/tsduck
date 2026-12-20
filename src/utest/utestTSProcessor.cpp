@@ -203,11 +203,7 @@ TSUNIT_DEFINE_TEST(Processing)
     // Build tsp options.
     ts::TSProcessorArgs opt;
     opt.app_name = u"TSProcessorTest::testProcessing";
-    opt.input = {u"null", {u"26"}};
-    opt.plugins = {
-        {u"test1", {u"--count", u"10"}},
-    };
-    opt.output = {u"drop"};
+    opt.setLinearChain({u"null", {u"26"}}, {{u"test1", {u"--count", u"10"}}}, {u"drop"});
 
     // The TS processing is performed into this object.
     ts::TSProcessor tsproc(CERR);
