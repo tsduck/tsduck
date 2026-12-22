@@ -539,17 +539,332 @@ bool ts::TSProcessorArgs::graphToDrawio(Report& report, const fs::path& filename
         return true;
     }
     else {
-        report.error(u"error creating dot-format file %s", filename);
+        report.error(u"error creating draw.io file %s", filename);
         return false;
     }
 }
 
 
 //----------------------------------------------------------------------------
-// Format the description of the graph as a Graphviz draw.io XML file.
+// Internal description of the layout of a draw.io diagram.
+//----------------------------------------------------------------------------
+
+namespace {
+
+    // The draw.io diagram is a grid of columns.
+    // Each plugin or dispatch point uses one column.
+    // All plugins in a branch have the same vertical position.
+
+    // Layout constants, in pixels.
+    constexpr int NODE_HEIGHT = 40;      // Height of a plugin or dispatch point.
+    constexpr int MIN_NODE_WIDTH = 100;  // Minimum width of a plugin or dispatch point.
+    constexpr int CHAR_WIDTH = 7;        // Approximate width of a character.
+    constexpr int COLUMN_GAP = 60;       // Horizontal space between two columns.
+    constexpr int ROW_HEIGHT = 80;       // Vertical distance between the centers of two adjacent rows.
+    constexpr int MARGIN = 40;           // Margin around the diagram.
+
+    // Graphic styles, same as images/xml-class-diagram.drawio.
+    constexpr const char* NODE_STYLE = "html=1;whiteSpace=wrap;fillColor=#4C956C;fontSize=10;fontFamily=Verdana;strokeColor=#2C6E49;fontColor=#FFFFFF;";
+    constexpr const char* EDGE_STYLE = "html=1;verticalAlign=bottom;endArrow=block;curved=0;rounded=0;"
+                                       "exitX=1;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;"
+                                       "entryX=0;entryY=0.5;entryDx=0;entryDy=0;entryPerimeter=0;"
+                                       "fontFamily=Verdana;fontSize=10;strokeColor=#2C6E49;";
+
+    // Position of a dispatch point.
+    struct DispatchLayout
+    {
+        ts::UString id {};      // Cell id in the draw.io file.
+        int         column = 0;
+        int         y = 0;      // Vertical center.
+    };
+
+    // Position of all plugins in a branch.
+    struct BranchLayout
+    {
+        std::vector<std::pair<const char*, ts::UString>> nodes {};  // Type and name of plugins, including input and output.
+        size_t index = 0;       // Index of first plugin, in command line order.
+        int    column = 0;      // Column of first plugin.
+        int    y = 0;           // Vertical center.
+        bool   placed = false;
+
+        // Column after the last plugin.
+        int endColumn() const { return column + int(nodes.size()); }
+    };
+
+    // Allocation of horizontal areas in the diagram, without overlap.
+    class AreaAllocator
+    {
+    public:
+        // Allocate a row in columns first to last, as close as possible to the preferred vertical position.
+        // With down_only, never allocate above the preferred position. Return the actual vertical position.
+        int allocate(int first, int last, int preferred, bool down_only);
+        int top() const { return _top; }
+        int bottom() const { return _bottom; }
+
+    private:
+        struct Area { int first, last, y; };
+        std::vector<Area> _areas {};
+        int _top = 0;
+        int _bottom = -ROW_HEIGHT;
+
+        bool isFree(int first, int last, int y) const
+        {
+            return std::none_of(_areas.begin(), _areas.end(), [=](const Area& a) {
+                return first <= a.last && last >= a.first && std::abs(y - a.y) < ROW_HEIGHT;
+            });
+        }
+    };
+
+    // Allocate a row in columns first to last, as close as possible to the preferred vertical position.
+    // With down_only, never allocate above the preferred position. Return the actual vertical position.
+    int AreaAllocator::allocate(int first, int last, int preferred, bool down_only)
+    {
+        int y = preferred;
+        // There is nothing to allocate when the range of columns is empty (two directly connected dispatch points).
+        if (first <= last) {
+            for (int distance = 0; ; distance += ROW_HEIGHT / 2) {
+                if (isFree(first, last, y = preferred + distance) || (!down_only && isFree(first, last, y = preferred - distance))) {
+                    break;
+                }
+            }
+            _areas.push_back({first, last, y});
+        }
+        _top = std::min(_top, y);
+        _bottom = std::max(_bottom, y);
+        return y;
+    }
+}
+
+
+//----------------------------------------------------------------------------
+// Format the description of the graph as a draw.io XML file.
 //----------------------------------------------------------------------------
 
 void ts::TSProcessorArgs::graphToDrawio(std::ostream& out) const
 {
-    //@@@@
+    // Collect all dispatch points and plugins. Plugins are numbered in command line order.
+    std::map<UString, DispatchLayout> dlayouts;
+    std::vector<BranchLayout> blayouts(branches.size());
+    size_t max_length = 0;
+    size_t plugin_index = 0;
+
+    for (const auto& it : dispatches) {
+        dlayouts[it.first];
+    }
+    for (size_t i = 0; i < branches.size(); ++i) {
+        const auto& br(branches[i]);
+        auto& bl(blayouts[i]);
+        if (br.begin.isDispatch()) {
+            dlayouts[br.begin.dispatch];
+        }
+        else {
+            bl.nodes.emplace_back("Input", br.begin.plugin.name);
+        }
+        for (const auto& pl : br.plugins) {
+            bl.nodes.emplace_back("Processor", pl.name);
+        }
+        if (br.end.isDispatch()) {
+            dlayouts[br.end.dispatch];
+        }
+        else {
+            bl.nodes.emplace_back("Output", br.end.plugin.name);
+        }
+        bl.index = plugin_index;
+        plugin_index += bl.nodes.size();
+        for (const auto& node : bl.nodes) {
+            max_length = std::max(max_length, node.second.length());
+        }
+    }
+    size_t dispatch_index = 0;
+    for (auto& it : dlayouts) {
+        it.second.id.format(u"dispatch_%d", dispatch_index++);
+        max_length = std::max(max_length, it.first.length());
+    }
+
+    // Compute the column of each dispatch point: longest path from the inputs. The number of iterations is
+    // bounded by the number of dispatch points, meaning that this terminates even if the graph has loops
+    // (invalid graph, but not yet checked at this stage).
+    for (size_t pass = 0; pass < dlayouts.size(); ++pass) {
+        for (size_t i = 0; i < branches.size(); ++i) {
+            const auto& br(branches[i]);
+            auto& bl(blayouts[i]);
+            if (br.begin.isDispatch()) {
+                bl.column = dlayouts[br.begin.dispatch].column + 1;
+            }
+            if (br.end.isDispatch()) {
+                int& column(dlayouts[br.end.dispatch].column);
+                column = std::max(column, bl.endColumn());
+            }
+        }
+    }
+    for (size_t i = 0; i < branches.size(); ++i) {
+        const auto& br(branches[i]);
+        auto& bl(blayouts[i]);
+        if (br.begin.isDispatch()) {
+            bl.column = dlayouts[br.begin.dispatch].column + 1;
+        }
+        else if (br.end.isDispatch()) {
+            // Keep the input branches close to their dispatch point.
+            bl.column = dlayouts[br.end.dispatch].column - int(bl.nodes.size());
+        }
+    }
+
+    // Allocate the vertical position of a branch. If the branch ends on a distant dispatch point,
+    // also reserve the space for the arrow up to that dispatch point.
+    AreaAllocator areas;
+    const auto placeBranch = [&](size_t i, int preferred, bool down_only) {
+        auto& bl(blayouts[i]);
+        int end_column = bl.endColumn();
+        if (branches[i].end.isDispatch()) {
+            end_column = std::max(end_column, dlayouts[branches[i].end.dispatch].column);
+        }
+        bl.y = areas.allocate(bl.column, end_column - 1, preferred, down_only);
+        bl.placed = true;
+        return bl.y;
+    };
+
+    // Compute the vertical positions, one dispatch point after the other, from left to right.
+    std::vector<std::pair<const UString, DispatchLayout>*> sorted;
+    for (auto& it : dlayouts) {
+        sorted.push_back(&it);
+    }
+    std::stable_sort(sorted.begin(), sorted.end(), [](const auto* a, const auto* b) { return a->second.column < b->second.column; });
+
+    for (auto* it : sorted) {
+        const UString& name(it->first);
+        DispatchLayout& dl(it->second);
+
+        // Branches which are connected to this dispatch point. The input branches which start
+        // from another dispatch point are already placed, except when there is a loop.
+        std::vector<size_t> new_inputs, outputs;
+        int input_count = 0;
+        int input_sum = 0;
+        int next_y = std::numeric_limits<int>::min();
+        for (size_t i = 0; i < branches.size(); ++i) {
+            if (branches[i].end.dispatch == name) {
+                if (blayouts[i].placed) {
+                    input_count++;
+                    input_sum += blayouts[i].y;
+                    next_y = std::max(next_y, blayouts[i].y + ROW_HEIGHT);
+                }
+                else if (!branches[i].begin.isDispatch()) {
+                    new_inputs.push_back(i);
+                }
+            }
+            if (branches[i].begin.dispatch == name) {
+                outputs.push_back(i);
+            }
+        }
+        if (input_count == 0) {
+            next_y = areas.bottom() + ROW_HEIGHT;
+        }
+
+        // Place the input branches from top to bottom.
+        for (size_t i : new_inputs) {
+            const int y = placeBranch(i, next_y, true);
+            input_count++;
+            input_sum += y;
+            next_y = y + ROW_HEIGHT;
+        }
+
+        // The dispatch point is vertically centered on its inputs.
+        dl.y = areas.allocate(dl.column, dl.column, input_count == 0 ? next_y : input_sum / input_count, false);
+
+        // The output branches are vertically centered on the dispatch point.
+        next_y = dl.y - (int(outputs.size()) - 1) * ROW_HEIGHT / 2;
+        for (size_t n = 0; n < outputs.size(); ++n) {
+            next_y = placeBranch(outputs[n], next_y, n > 0) + ROW_HEIGHT;
+        }
+    }
+
+    // Place the remaining branches, without dispatch point.
+    for (size_t i = 0; i < branches.size(); ++i) {
+        if (!blayouts[i].placed) {
+            placeBranch(i, areas.bottom() + ROW_HEIGHT, true);
+        }
+    }
+
+    // All nodes have the same width, aligned on the draw.io grid.
+    const int width = std::max(MIN_NODE_WIDTH, 10 * ((int(max_length) * CHAR_WIDTH + 39) / 10));
+    const auto columnToX = [=](int column) { return MARGIN + column * (width + COLUMN_GAP); };
+    const auto rowToY = [&](int y) { return MARGIN + NODE_HEIGHT / 2 + y - areas.top(); };
+
+    // Labels are HTML text inside an XML attribute: names are escaped for HTML, then the complete label is escaped for XML.
+    const UString special(u"<>&\"");
+    const auto drawNode = [&](const UString& id, const UString& html, const char* shape, int column, int y) {
+        out << "        <mxCell id=\"" << id << "\" parent=\"1\" style=\"" << shape << NODE_STYLE
+            << "\" value=\"" << html.toHTML(special) << "\" vertex=\"1\">" << std::endl
+            << "          <mxGeometry height=\"" << NODE_HEIGHT << "\" width=\"" << width
+            << "\" x=\"" << columnToX(column) << "\" y=\"" << (rowToY(y) - NODE_HEIGHT / 2) << "\" as=\"geometry\" />" << std::endl
+            << "        </mxCell>" << std::endl;
+    };
+
+    // Draw an arrow between two nodes, with optional intermediate points.
+    size_t edge_index = 0;
+    const auto drawEdge = [&](const UString& source, const UString& target, const std::vector<std::pair<int, int>>& points) {
+        out << "        <mxCell id=\"edge_" << edge_index++ << "\" edge=\"1\" parent=\"1\" source=\"" << source
+            << "\" style=\"" << EDGE_STYLE << "\" target=\"" << target << "\" value=\"\">" << std::endl;
+        if (points.empty()) {
+            out << "          <mxGeometry relative=\"1\" as=\"geometry\" />" << std::endl;
+        }
+        else {
+            out << "          <mxGeometry relative=\"1\" as=\"geometry\">" << std::endl
+                << "            <Array as=\"points\">" << std::endl;
+            for (const auto& pt : points) {
+                out << "              <mxPoint x=\"" << pt.first << "\" y=\"" << pt.second << "\" />" << std::endl;
+            }
+            out << "            </Array>" << std::endl
+                << "          </mxGeometry>" << std::endl;
+        }
+        out << "        </mxCell>" << std::endl;
+    };
+
+    out << "<mxfile host=\"TSDuck\">" << std::endl
+        << "  <diagram name=\"tsp\" id=\"tsp\">" << std::endl
+        << "    <mxGraphModel grid=\"1\" gridSize=\"10\" guides=\"1\" tooltips=\"1\" connect=\"1\" arrows=\"1\" fold=\"1\" "
+        << "page=\"1\" pageScale=\"1\" pageWidth=\"1169\" pageHeight=\"827\" math=\"0\" shadow=\"0\">" << std::endl
+        << "      <root>" << std::endl
+        << "        <mxCell id=\"0\" />" << std::endl
+        << "        <mxCell id=\"1\" parent=\"0\" />" << std::endl;
+
+    // Dispatch points.
+    for (const auto& it : dlayouts) {
+        drawNode(it.second.id, it.first.toHTML(special), "ellipse;", it.second.column, it.second.y);
+    }
+
+    // Plugins and arrows in all branches.
+    for (size_t i = 0; i < branches.size(); ++i) {
+        const auto& br(branches[i]);
+        const auto& bl(blayouts[i]);
+        UString previous;
+        if (br.begin.isDispatch()) {
+            previous = dlayouts[br.begin.dispatch].id;
+        }
+        for (size_t n = 0; n < bl.nodes.size(); ++n) {
+            const size_t index = bl.index + n;
+            const UString current(UString::Format(u"plugin_%d", index));
+            drawNode(current, UString::Format(u"%d: %s<br>%s", index, bl.nodes[n].first, bl.nodes[n].second.toHTML(special)), "", bl.column + int(n), bl.y);
+            if (!previous.empty()) {
+                drawEdge(previous, current, {});
+            }
+            previous = current;
+        }
+        if (br.end.isDispatch()) {
+            const auto& target(dlayouts[br.end.dispatch]);
+            std::vector<std::pair<int, int>> points;
+            if (target.column > bl.endColumn()) {
+                // Distant dispatch point: remain in the area of the branch up to the previous column.
+                if (bl.nodes.empty()) {
+                    points.emplace_back(columnToX(bl.column), rowToY(bl.y));
+                }
+                points.emplace_back(columnToX(target.column - 1) + width, rowToY(bl.y));
+            }
+            drawEdge(previous, target.id, points);
+        }
+    }
+
+    out << "      </root>" << std::endl
+        << "    </mxGraphModel>" << std::endl
+        << "  </diagram>" << std::endl
+        << "</mxfile>" << std::endl;
 }

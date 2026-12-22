@@ -34,9 +34,12 @@ namespace {
         TSPOptions(int argc, char *argv[]);
 
         // Option values
-        bool                dot = false;         // Output the plugin chain in Graphviz DOT format.
         bool                monitor = false;     // Run a resource monitoring thread in the background.
-        ts::UString         monitor_config {};   // System monitoring configuration file.S
+        bool                dot = false;         // Output the plugin graph in Graphviz DOT format.
+        bool                drawio = false;      // Output the plugin graph in draw.io format (XML).
+        fs::path            dot_file {};         // Output file name for Graphviz DOT format.
+        fs::path            drawio_file {};      // Output file name for draw.io format.
+        ts::UString         monitor_config {};   // System monitoring configuration file.
         ts::DuckContext     duck {this};         // TSDuck context
         ts::AsyncReportArgs log_args {};         // Asynchronous logger arguments.
         ts::TSProcessorArgs tsp_args {};         // TS processing arguments.
@@ -64,9 +67,16 @@ TSPOptions::TSPOptions(int argc, char *argv[]) :
              u"To get help on dispatch points, use \"tsp [-B|-E] name --help\" where `name` is any dummy string.\n\n"
              u"The global options for the tsp command are described below.");
 
-    option(u"dot");
+    option(u"dot", 0, FILENAME, 0, 1, 0, UNLIMITED_VALUE, true);
     help(u"dot",
          u"Output the graph of plugins in Graphviz DOT format and exit. "
+         u"If the file name is omitted, empty or \"-\", use the standard output. "
+         u"Plugin options are not included.");
+
+    option(u"drawio", 0, FILENAME, 0, 1, 0, UNLIMITED_VALUE, true);
+    help(u"drawio",
+         u"Output the graph of plugins in draw.io format and exit. "
+         u"If the file name is omitted, empty or \"-\", use the standard output. "
          u"Plugin options are not included.");
 
     option(u"monitor", 'm', STRING, 0, 1, 0, UNLIMITED_VALUE, true);
@@ -81,7 +91,10 @@ TSPOptions::TSPOptions(int argc, char *argv[]) :
 
     // Load option values.
     dot = present(u"dot");
+    drawio = present(u"drawio");
     monitor = present(u"monitor");
+    getPathValue(dot_file, u"dot");
+    getPathValue(drawio_file, u"drawio");
     getValue(monitor_config, u"monitor");
     duck.loadArgs(*this);
     log_args.loadArgs(*this);
@@ -138,10 +151,16 @@ int MainCode(int argc, char *argv[])
     TSPOptions opt(argc, argv);
     CERR.setMaxSeverity(opt.maxSeverity());
 
-    // Describing the chain does not load plugins or process transport streams.
-    if (opt.dot) {
-        opt.tsp_args.graphToDot(std::cout);
-        return EXIT_SUCCESS;
+    // Describing the graph does not load plugins or process transport streams.
+    if (opt.dot || opt.drawio) {
+        bool success = true;
+        if (opt.dot) {
+            success = opt.tsp_args.graphToDot(opt, opt.dot_file);
+        }
+        if (opt.drawio) {
+            success = opt.tsp_args.graphToDrawio(opt, opt.drawio_file) && success;
+        }
+        return success ? EXIT_SUCCESS : EXIT_FAILURE;
     }
 
     // Prevent from being killed when writing on broken pipes.

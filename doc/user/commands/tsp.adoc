@@ -428,20 +428,57 @@ See also the options `--max-input-packets` and `--max-flushed-packets`
 to adjust the latency without modifying the global buffer size.
 
 [.opt]
-*--dot*
+**--dot**__[=filename]__
 
 [.optdoc]
-Output the top-level plugin chain in Graphviz DOT format and exit without processing transport stream packets.
-The graph contains the input plugin, the ordered packet processing plugins, and the output plugin.
+Output the plugin chain in Graphviz DOT format and exit without processing transport stream packets.
 Plugin options are not included.
+
+[.optdoc]
+If the file name is omitted, empty or a simple dash "-", use the standard output.
 
 [.optdoc]
 Example:
 [source,shell]
 ----
-$ tsp --dot -I file -P regulate -P tables -P psi -O drop | dot -T png -o sample-tsp-dot.png
+$ tsp --dot \
+    -I ip -P zap -P analyze -E a \
+    -I http -P zap -P analyze -E a \
+    -B a -P count -O file \
+    -B a -P tables -E b \
+    -B b -P sdt -O srt \
+    -B b -P pmt -O rist \
+    | dot -T png -o sample-tsp-dot.png
 ----
 image::sample-tsp-dot.png[align="center",alt="Sample command tsp --dot"]
+
+[.opt]
+**--drawio**__[=filename]__
+
+[.optdoc]
+Output the plugin chain in draw.io format and exit without processing transport stream packets.
+Plugin options are not included.
+
+[.optdoc]
+If the file name is omitted, empty or a simple dash "-", use the standard output.
+
+[.optdoc]
+The advantage of `--drawio` over `--dot` is that a draw.io file can be more easily edited.
+Use either the locally installed draw.io editor or use the online service at https://draw.io
+
+[.optdoc]
+Example:
+[source,shell]
+----
+$ tsp --drawio=sample-graph.drawio \
+    -I ip -P zap -P analyze -E a \
+    -I http -P zap -P analyze -E a \
+    -B a -P count -O file \
+    -B a -P tables -E b \
+    -B b -P sdt -O srt \
+    -B b -P pmt -O rist
+----
+image::sample-tsp-drawio.png[align="center",alt="Sample command tsp --drawio"]
 
 [.opt]
 *--drop-on-stalled-plugin*
